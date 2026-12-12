@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- FIX [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): When `copyShadowRoots` is enabled, also copy constructable stylesheets (`adoptedStyleSheets`) into the print output. Previously styles applied this way (common with web component frameworks such as Lit) were missing ([770](https://github.com/MatthewHerbst/react-to-print/issues/770))
+- FIX [849](https://github.com/MatthewHerbst/react-to-print/pull/849): Copy constructable stylesheets (`adoptedStyleSheets`) from the document, and from shadow roots when `copyShadowRoots` is enabled, into the print output. Previously styles applied this way (common with web component frameworks such as Lit) were missing ([770](https://github.com/MatthewHerbst/react-to-print/issues/770))
 
 ## 3.3.0 (February 22nd, 2026)
 
