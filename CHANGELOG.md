@@ -2,10 +2,10 @@
 
 ## Unreleased
 
+- FEAT [850](https://github.com/MatthewHerbst/react-to-print/pull/850): Add `printDelay` option to configure the delay before the print dialog is triggered (previously hardcoded to 500ms) ([792](https://github.com/MatthewHerbst/react-to-print/issues/792))
 - FEAT [845](https://github.com/MatthewHerbst/react-to-print/pull/845): Allow specifying the print iframe's `width` and `height` via `printIframeProps` ([826](https://github.com/MatthewHerbst/react-to-print/issues/826))
-- CHORE [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): Minify the build with terser, shrinking the ESM (`.mjs`) bundle ~28% raw / ~18% gzipped
-- CHORE [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): Scope the `lint-staged` glob to `src/`, fixing a pre-commit crash when staging root config files
-- DOCS [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): Add README guidance on dark mode ([816](https://github.com/MatthewHerbst/react-to-print/issues/816)), Tailwind CSS ([784](https://github.com/MatthewHerbst/react-to-print/issues/784)), and content not wrapping to the next page ([819](https://github.com/MatthewHerbst/react-to-print/issues/819))
+- CHORE [844](https://github.com/MatthewHerbst/react-to-print/pull/844): Minify the build with terser, shrinking the ESM (`.mjs`) bundle ~28% raw / ~18% gzipped. Also, scope the `lint-staged` glob to `src/`, fixing a pre-commit crash when staging root config files
+- DOCS [843](https://github.com/MatthewHerbst/react-to-print/pull/843): Add README guidance on dark mode ([816](https://github.com/MatthewHerbst/react-to-print/issues/816)), Tailwind CSS ([784](https://github.com/MatthewHerbst/react-to-print/issues/784)), and content not wrapping to the next page ([819](https://github.com/MatthewHerbst/react-to-print/issues/819))
 
 ## 3.3.0 (February 22nd, 2026)
 
