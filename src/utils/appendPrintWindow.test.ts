@@ -62,7 +62,7 @@ describe("appendPrintWindow", () => {
 
         appendPrintWindow(iframe, data, options);
 
-        // jsdom fires the iframe `load` asynchronously once a listener is attached
+        // Whether `load` fires during append or later depends on the environment, so wait for it
         await vi.waitFor(() => {
             expect(handlePrintWindowOnLoadMock).toHaveBeenCalledOnce();
         });
@@ -71,8 +71,15 @@ describe("appendPrintWindow", () => {
         expect(handlePrintWindowOnLoadMock.mock.calls[0][2]).toBe(options);
     });
 
-    it("does not call handlePrintWindowOnLoad synchronously", () => {
-        appendPrintWindow(document.createElement("iframe"), makeData(), {});
-        expect(handlePrintWindowOnLoadMock).not.toHaveBeenCalled();
+    it("handles a load that fires synchronously during append", () => {
+        // Browsers (and jsdom) fire `load` synchronously when an `about:blank` iframe is
+        // inserted. That load must not be missed, which is why `onload` is set before appending.
+        const iframe = document.createElement("iframe");
+        const data = makeData();
+
+        appendPrintWindow(iframe, data, {});
+
+        expect(handlePrintWindowOnLoadMock).toHaveBeenCalledOnce();
+        expect(handlePrintWindowOnLoadMock).toHaveBeenCalledWith(iframe, data, {});
     });
 });
