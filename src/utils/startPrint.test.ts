@@ -1,0 +1,446 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DEFAULT_PRINT_WINDOW_ID } from "../consts";
+import { startPrint } from "./startPrint";
+
+const DESKTOP_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+const MOBILE_USER_AGENTS = [
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+];
+
+/**
+ * Mounts a print iframe the same way the library does (id + appended to `document.body`). jsdom
+ * gives an attached iframe a real `contentWindow`/`contentDocument`. `focus` is stubbed because
+ * jsdom does not implement it and would otherwise log "Not implemented" noise.
+ */
+function mountPrintIframe() {
+    const iframe = document.createElement("iframe");
+    iframe.id = DEFAULT_PRINT_WINDOW_ID;
+    document.body.appendChild(iframe);
+    const contentWindow = iframe.contentWindow!;
+    const focus = vi.spyOn(contentWindow, "focus").mockImplementation(() => undefined);
+    return { iframe, contentWindow, focus };
+}
+
+function stubNativePrint(contentWindow: Window, impl: () => void = () => undefined) {
+    return vi.spyOn(contentWindow, "print").mockImplementation(impl);
+}
+
+function setUserAgent(userAgent: string) {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+}
+
+describe("startPrint", () => {
+    let originalTitle: string;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        document.body.innerHTML = "";
+        originalTitle = document.title;
+        setUserAgent(DESKTOP_USER_AGENT);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        document.body.innerHTML = "";
+        document.title = originalTitle;
+    });
+
+    describe("printDelay", () => {
+        it("defaults to a 500ms delay before printing", async () => {
+            const { iframe } = mountPrintIframe();
+            const print = vi.fn(() => Promise.resolve());
+
+            startPrint(iframe, { print });
+
+            await vi.advanceTimersByTimeAsync(499);
+            expect(print).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(print).toHaveBeenCalledExactlyOnceWith(iframe);
+        });
+
+        it("uses a custom printDelay", async () => {
+            const { iframe } = mountPrintIframe();
+            const print = vi.fn(() => Promise.resolve());
+
+            startPrint(iframe, { print, printDelay: 1500 });
+
+            await vi.advanceTimersByTimeAsync(1499);
+            expect(print).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(print).toHaveBeenCalledOnce();
+        });
+
+        it("honors a printDelay of 0 rather than falling back to the default", async () => {
+            const { iframe } = mountPrintIframe();
+            const print = vi.fn(() => Promise.resolve());
+
+            startPrint(iframe, { print, printDelay: 0 });
+
+            // Not synchronous: still deferred via setTimeout
+            expect(print).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(print).toHaveBeenCalledOnce();
+        });
+
+        it("applies the delay to the native print path too", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            const nativePrint = stubNativePrint(contentWindow);
+
+            startPrint(iframe, { printDelay: 200 });
+
+            await vi.advanceTimersByTimeAsync(199);
+            expect(nativePrint).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(nativePrint).toHaveBeenCalledOnce();
+        });
+
+        it("focuses the print window before printing", async () => {
+            const { iframe, contentWindow, focus } = mountPrintIframe();
+            const order: string[] = [];
+            focus.mockImplementation(() => { order.push("focus"); });
+            stubNativePrint(contentWindow, () => { order.push("print"); });
+
+            startPrint(iframe, { printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(order).toEqual(["focus", "print"]);
+        });
+    });
+
+    describe("custom print", () => {
+        it("calls onAfterPrint and removes the iframe once print resolves", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            const nativePrint = stubNativePrint(contentWindow);
+            let resolvePrint!: () => void;
+            const print = vi.fn(() => new Promise<void>((resolve) => { resolvePrint = resolve; }));
+            const onAfterPrint = vi.fn(() => {
+                // onAfterPrint runs before the iframe is removed
+                expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBe(iframe);
+            });
+
+            startPrint(iframe, { print, onAfterPrint, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(print).toHaveBeenCalledExactlyOnceWith(iframe);
+            // Nothing happens until the custom print settles
+            expect(onAfterPrint).not.toHaveBeenCalled();
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBe(iframe);
+
+            resolvePrint();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
+            // The native print is never used when a custom print is supplied
+            expect(nativePrint).not.toHaveBeenCalled();
+        });
+
+        it("keeps the iframe when preserveAfterPrint is true", async () => {
+            const { iframe } = mountPrintIframe();
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, {
+                print: () => Promise.resolve(),
+                onAfterPrint,
+                preserveAfterPrint: true,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBe(iframe);
+        });
+
+        it("ignores documentTitle (titles are only managed for the native print)", async () => {
+            const { iframe } = mountPrintIframe();
+            document.title = "Host page";
+            let titleDuringPrint: string | undefined;
+            const print = vi.fn(() => {
+                titleDuringPrint = document.title;
+                return Promise.resolve();
+            });
+
+            startPrint(iframe, { print, documentTitle: "Custom title", printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(titleDuringPrint).toBe("Host page");
+        });
+
+        it("routes a rejection to onPrintError with the original Error, skipping onAfterPrint", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("printer on fire");
+            const onPrintError = vi.fn();
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, {
+                print: () => Promise.reject(error),
+                onAfterPrint,
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).toHaveBeenCalledExactlyOnceWith("print", error);
+            expect(onAfterPrint).not.toHaveBeenCalled();
+            // onPrintError takes over error reporting
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+
+        it("wraps a non-Error rejection in a generic Error for onPrintError", async () => {
+            const { iframe } = mountPrintIframe();
+            const onPrintError = vi.fn();
+
+            startPrint(iframe, {
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+                print: () => Promise.reject("just a string"),
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).toHaveBeenCalledOnce();
+            const [location, reported] = onPrintError.mock.calls[0] as [string, Error];
+            expect(location).toBe("print");
+            expect(reported).toBeInstanceOf(Error);
+            expect(reported.message).toBe("Unknown Error");
+        });
+
+        it("logs an error when print rejects and there is no onPrintError", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, {
+                print: () => Promise.reject(new Error("nope")),
+                onAfterPrint,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function"]);
+            expect(onAfterPrint).not.toHaveBeenCalled();
+        });
+
+        it("logs nothing when print rejects and suppressErrors is set", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                print: () => Promise.reject(new Error("nope")),
+                printDelay: 0,
+                suppressErrors: true,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(warnSpy).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("native print", () => {
+        it("calls contentWindow.print, then onAfterPrint, then removes the iframe", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            const order: string[] = [];
+            const nativePrint = stubNativePrint(contentWindow, () => { order.push("print"); });
+            const onAfterPrint = vi.fn(() => { order.push("onAfterPrint"); });
+
+            startPrint(iframe, { onAfterPrint, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(nativePrint).toHaveBeenCalledOnce();
+            expect(order).toEqual(["print", "onAfterPrint"]);
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
+        });
+
+        it("keeps the iframe when preserveAfterPrint is true", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+
+            startPrint(iframe, { preserveAfterPrint: true, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBe(iframe);
+        });
+
+        it("applies a string documentTitle to both documents during print and restores them afterwards", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            iframe.contentDocument!.title = "Iframe page";
+            const titlesDuringPrint: { owner?: string; content?: string } = {};
+            stubNativePrint(contentWindow, () => {
+                titlesDuringPrint.owner = iframe.ownerDocument.title;
+                titlesDuringPrint.content = iframe.contentDocument!.title;
+            });
+
+            startPrint(iframe, { documentTitle: "Invoice 42", preserveAfterPrint: true, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(titlesDuringPrint).toEqual({ owner: "Invoice 42", content: "Invoice 42" });
+            expect(document.title).toBe("Host page");
+            expect(iframe.contentDocument!.title).toBe("Iframe page");
+        });
+
+        it("evaluates a function documentTitle at print time, once", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            let counter = 0;
+            const documentTitle = vi.fn(() => `Report ${++counter}`);
+            const titlesDuringPrint: { owner?: string; content?: string } = {};
+            stubNativePrint(contentWindow, () => {
+                titlesDuringPrint.owner = iframe.ownerDocument.title;
+                titlesDuringPrint.content = iframe.contentDocument!.title;
+            });
+
+            startPrint(iframe, { documentTitle, preserveAfterPrint: true, printDelay: 100 });
+
+            // Not evaluated until printing actually happens
+            expect(documentTitle).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(documentTitle).toHaveBeenCalledOnce();
+            expect(titlesDuringPrint).toEqual({ owner: "Report 1", content: "Report 1" });
+            expect(document.title).toBe("Host page");
+            expect(iframe.contentDocument!.title).toBe("");
+        });
+
+        it("does not touch titles when documentTitle is unset", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            iframe.contentDocument!.title = "Iframe page";
+            const ownerTitleSetter = vi.spyOn(iframe.ownerDocument, "title", "set");
+            let titleDuringPrint: string | undefined;
+            stubNativePrint(contentWindow, () => { titleDuringPrint = document.title; });
+
+            startPrint(iframe, { preserveAfterPrint: true, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(titleDuringPrint).toBe("Host page");
+            expect(ownerTitleSetter).not.toHaveBeenCalled();
+            expect(iframe.contentDocument!.title).toBe("Iframe page");
+        });
+
+        it("does not touch titles when documentTitle resolves to an empty string", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            const ownerTitleSetter = vi.spyOn(iframe.ownerDocument, "title", "set");
+            stubNativePrint(contentWindow);
+
+            startPrint(iframe, { documentTitle: () => "", printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(ownerTitleSetter).not.toHaveBeenCalled();
+            expect(document.title).toBe("Host page");
+        });
+
+        it("logs an error but still calls onAfterPrint when contentWindow.print is missing", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            Object.defineProperty(contentWindow, "print", { value: undefined, configurable: true });
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, { onAfterPrint, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(String((errorSpy.mock.calls[0][0] as unknown[])[0])).toContain("does not have a `print` method");
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
+        });
+
+        it("does not log when contentWindow.print is missing and suppressErrors is set", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            Object.defineProperty(contentWindow, "print", { value: undefined, configurable: true });
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, { onAfterPrint, printDelay: 0, suppressErrors: true });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+        });
+
+        it("calls onAfterPrint immediately after print on desktop", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, { onAfterPrint, printDelay: 0 });
+            // Exactly the print delay, with no extra time for a mobile deferral
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+        });
+
+        it.each(MOBILE_USER_AGENTS)("defers onAfterPrint and iframe removal by 500ms on mobile (%s)", async (userAgent) => {
+            setUserAgent(userAgent);
+            const { iframe, contentWindow } = mountPrintIframe();
+            const nativePrint = stubNativePrint(contentWindow);
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, { onAfterPrint, printDelay: 100 });
+
+            await vi.advanceTimersByTimeAsync(100);
+            expect(nativePrint).toHaveBeenCalledOnce();
+            expect(onAfterPrint).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(499);
+            expect(onAfterPrint).not.toHaveBeenCalled();
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBe(iframe);
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
+        });
+
+        it("does not apply the mobile deferral to a custom print", async () => {
+            setUserAgent(MOBILE_USER_AGENTS[0]);
+            const { iframe } = mountPrintIframe();
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, { print: () => Promise.resolve(), onAfterPrint, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+        });
+    });
+
+    describe("without a contentWindow", () => {
+        it("logs an error and neither prints nor calls onAfterPrint", async () => {
+            // A detached iframe has no browsing context, so `contentWindow` is null
+            const iframe = document.createElement("iframe");
+            expect(iframe.contentWindow).toBeNull();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const print = vi.fn(() => Promise.resolve());
+            const onAfterPrint = vi.fn();
+            const onPrintError = vi.fn();
+
+            startPrint(iframe, { print, onAfterPrint, onPrintError, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(String((errorSpy.mock.calls[0][0] as unknown[])[0])).toContain("`contentWindow` of the print iframe did not load");
+            expect(print).not.toHaveBeenCalled();
+            expect(onAfterPrint).not.toHaveBeenCalled();
+            expect(onPrintError).not.toHaveBeenCalled();
+        });
+
+        it("does not log when suppressErrors is set", async () => {
+            const iframe = document.createElement("iframe");
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, { printDelay: 0, suppressErrors: true });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+    });
+});

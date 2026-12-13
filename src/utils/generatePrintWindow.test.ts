@@ -22,6 +22,12 @@ describe("generatePrintWindow", () => {
         expect(iframe.height).toBe(`${document.documentElement.clientHeight}px`);
     });
 
+    it("uses printIframeProps width/height when provided", () => {
+        const iframe = generatePrintWindow({ width: 800, height: "600" });
+        expect(iframe.width).toBe("800");
+        expect(iframe.height).toBe("600");
+    });
+
     it("applies security-related iframe props", () => {
         const iframe = generatePrintWindow({
             allow: "fullscreen",

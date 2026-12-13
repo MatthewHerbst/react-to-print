@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrintData } from "./getPrintData";
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
@@ -15,6 +15,7 @@ describe("getPrintData", () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         document.head.innerHTML = "";
     });
 
@@ -76,5 +77,38 @@ describe("getPrintData", () => {
             ],
         });
         expect(result!.numResourcesToLoad).toBe(2);
+    });
+    it("uses optional content from the callback over contentRef", () => {
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const refNode = makeContent("<p>ref</p>");
+        const optionalNode = makeContent("<p>optional</p>");
+        const result = getPrintData(() => optionalNode, { contentRef: { current: refNode } });
+        expect(result!.contentNode).toBe(optionalNode);
+    });
+
+    it("counts `link[as='style']` preloads but not other links", () => {
+        document.head.innerHTML =
+            "<link rel='preload' as='style' href='https://example.com/a.css'>" +
+            "<link rel='icon' href='https://example.com/favicon.ico'>" +
+            "<link rel='alternate stylesheet' href='https://example.com/alt.css'>";
+
+        const result = getPrintData(undefined, { contentRef: { current: makeContent("<p>hi</p>") } });
+        // The preload and the `rel~='stylesheet'` match; the icon does not
+        expect(result!.numResourcesToLoad).toBe(2);
+    });
+
+    it("does not count global <style> tags as resources", () => {
+        document.head.innerHTML = "<style>p { color: red; }</style>";
+        const result = getPrintData(undefined, { contentRef: { current: makeContent("<p>hi</p>") } });
+        expect(result!.numResourcesToLoad).toBe(0);
+    });
+
+    it("collects img/video nodes from the clone and canvas nodes from the original", () => {
+        const node = makeContent("<img src='a.png'><video></video><canvas></canvas>");
+        const result = getPrintData(undefined, { contentRef: { current: node } });
+        const clone = result!.clonedContentNode as Element;
+        expect(result!.clonedImgNodes[0]).toBe(clone.querySelector("img"));
+        expect(result!.clonedVideoNodes[0]).toBe(clone.querySelector("video"));
+        expect(result!.originalCanvasNodes[0]).toBe(node.querySelector("canvas"));
     });
 });

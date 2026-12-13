@@ -1,0 +1,78 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { appendPrintWindow } from "./appendPrintWindow";
+import { handlePrintWindowOnLoad } from "./handlePrintWindowOnLoad";
+import type { HandlePrintWindowOnLoadData } from "./handlePrintWindowOnLoad";
+import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
+
+vi.mock("./handlePrintWindowOnLoad", () => ({ handlePrintWindowOnLoad: vi.fn() }));
+
+const handlePrintWindowOnLoadMock = vi.mocked(handlePrintWindowOnLoad);
+
+function makeData(): HandlePrintWindowOnLoadData {
+    const contentNode = document.createElement("div");
+    return {
+        contentNode,
+        clonedContentNode: contentNode.cloneNode(true),
+        clonedImgNodes: [],
+        clonedVideoNodes: [],
+        numResourcesToLoad: 0,
+        originalCanvasNodes: [],
+    };
+}
+
+describe("appendPrintWindow", () => {
+    beforeEach(() => {
+        handlePrintWindowOnLoadMock.mockClear();
+        document.body.innerHTML = "";
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        document.body.innerHTML = "";
+    });
+
+    it("appends the print window to document.body", () => {
+        const iframe = document.createElement("iframe");
+
+        appendPrintWindow(iframe, makeData(), {});
+
+        expect(iframe.parentNode).toBe(document.body);
+        expect(document.body.lastChild).toBe(iframe);
+    });
+
+    it("installs an onload handler before appending, so the load is never missed", () => {
+        const iframe = document.createElement("iframe");
+        const appendSpy = vi.spyOn(document.body, "appendChild");
+        let onloadAtAppend: unknown;
+        appendSpy.mockImplementation(function (this: HTMLElement, node) {
+            onloadAtAppend = (node as HTMLIFrameElement).onload;
+            return HTMLElement.prototype.appendChild.call(this, node);
+        });
+
+        appendPrintWindow(iframe, makeData(), {});
+
+        expect(typeof onloadAtAppend).toBe("function");
+    });
+
+    it("delegates to handlePrintWindowOnLoad with the iframe, data and options once the iframe loads", async () => {
+        const iframe = document.createElement("iframe");
+        const data = makeData();
+        const options: UseReactToPrintOptions = { bodyClass: "x", nonce: "n" };
+
+        appendPrintWindow(iframe, data, options);
+
+        // jsdom fires the iframe `load` asynchronously once a listener is attached
+        await vi.waitFor(() => {
+            expect(handlePrintWindowOnLoadMock).toHaveBeenCalledOnce();
+        });
+        expect(handlePrintWindowOnLoadMock).toHaveBeenCalledWith(iframe, data, options);
+        expect(handlePrintWindowOnLoadMock.mock.calls[0][1]).toBe(data);
+        expect(handlePrintWindowOnLoadMock.mock.calls[0][2]).toBe(options);
+    });
+
+    it("does not call handlePrintWindowOnLoad synchronously", () => {
+        appendPrintWindow(document.createElement("iframe"), makeData(), {});
+        expect(handlePrintWindowOnLoadMock).not.toHaveBeenCalled();
+    });
+});

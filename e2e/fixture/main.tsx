@@ -1,8 +1,34 @@
-import { StrictMode, useRef, useState } from "react";
+import React, { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 // Import directly from source so the e2e tests exercise the real library code
 import { useReactToPrint } from "../../src";
+
+// A document-level constructable stylesheet, which must be copied into the print iframe
+const documentSheet = new CSSStyleSheet();
+documentSheet.replaceSync(".adopted-document { color: rgb(40, 50, 60); }");
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, documentSheet];
+
+/** A shadow host whose styles come only from an adopted stylesheet, as Lit-style components do */
+function ShadowWidget() {
+    const hostRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const host = hostRef.current;
+        // StrictMode runs effects twice; a host can only have one shadow root
+        if (!host || host.shadowRoot) {
+            return;
+        }
+
+        const shadowRoot = host.attachShadow({ mode: "open" });
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(".shadow-text { color: rgb(70, 80, 90); }");
+        shadowRoot.adoptedStyleSheets = [sheet];
+        shadowRoot.innerHTML = '<span class="shadow-text">Shadow content</span>';
+    }, []);
+
+    return <div id="shadow-host" ref={hostRef} />;
+}
 
 function App() {
     const contentRef = useRef<HTMLDivElement>(null);
@@ -10,6 +36,7 @@ function App() {
 
     const handlePrint = useReactToPrint({
         contentRef,
+        copyShadowRoots: true,
         documentTitle: "e2e-document-title",
         onAfterPrint: () => {
             setAfterPrintCount((count) => count + 1);
@@ -27,6 +54,8 @@ function App() {
             <div ref={contentRef} className="printable" id="printable">
                 <h1>Printable heading</h1>
                 <p>Some printable content</p>
+                <div className="adopted-document" id="adopted-document">Adopted document styles</div>
+                <ShadowWidget />
             </div>
         </div>
     );

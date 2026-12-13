@@ -7,6 +7,16 @@ import * as React from 'react';
 
 import image from '../test_image.png';
 
+// A constructable stylesheet adopted by the document, as CSS-in-JS and web component libraries do.
+// These rules are not part of any <style>/<link> element, so they must be copied separately.
+const documentAdoptedSheet = new CSSStyleSheet();
+documentAdoptedSheet.replaceSync(".adopted-sheet { background-color: teal; height: 20px; width: 100%; }");
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, documentAdoptedSheet];
+
+// A constructable stylesheet adopted by the shadow root below (only printed with `copyShadowRoots`)
+const shadowAdoptedSheet = new CSSStyleSheet();
+shadowAdoptedSheet.replaceSync(".shadow-content { color: darkorange; font-weight: bold; }");
+
 interface ComponentToPrintProps {
   text?: string;
 }
@@ -31,9 +41,13 @@ export const ComponentToPrint = React.forwardRef<HTMLDivElement | null, Componen
   }, []);
 
   React.useEffect(() => {
-    const shadowRoot = shadowRootHostEl.current?.attachShadow({ mode: 'open' });
+    const host = shadowRootHostEl.current;
+    // A host can only have one shadow root (React StrictMode runs effects twice)
+    const shadowRoot = host && !host.shadowRoot ? host.attachShadow({ mode: 'open' }) : null;
     if (shadowRoot) {
+      shadowRoot.adoptedStyleSheets = [shadowAdoptedSheet];
       const div = document.createElement('div');
+      div.className = 'shadow-content';
       div.innerHTML = 'Shadow DOM Content';
       shadowRoot.appendChild(div);
     }
@@ -75,6 +89,14 @@ export const ComponentToPrint = React.forwardRef<HTMLDivElement | null, Componen
             </td>
             <td>
               <div className="as-style">Blue Background</div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              Test copying <code>document.adoptedStyleSheets</code>
+            </td>
+            <td>
+              <div className="adopted-sheet">Teal Background</div>
             </td>
           </tr>
           <tr>

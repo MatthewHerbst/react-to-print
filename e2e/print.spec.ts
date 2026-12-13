@@ -19,6 +19,8 @@ test.beforeEach(async ({ page }) => {
 
     await page.goto("/");
     await expect(page.locator("#printable")).toContainText("Printable heading");
+    // The shadow root is attached in an effect; wait for it so the clone sees it
+    await expect(page.locator(".shadow-text")).toBeAttached();
 });
 
 test("creates a print iframe containing the cloned content", async ({ page }) => {
@@ -43,6 +45,25 @@ test("copies global <style> rules into the print iframe", async ({ page }) => {
 
     // `.printable { color: rgb(10, 20, 30) }` is a global style that must be copied
     expect(color).toBe("rgb(10, 20, 30)");
+});
+
+test("copies document and shadow root adoptedStyleSheets into the print iframe", async ({ page }) => {
+    await page.locator("#print-button").click();
+
+    const frame = page.frameLocator("#printWindow");
+
+    // `document.adoptedStyleSheets` are rebuilt in the iframe document
+    const documentColor = await frame.locator("#adopted-document").evaluate((el) =>
+        getComputedStyle(el).color,
+    );
+    expect(documentColor).toBe("rgb(40, 50, 60)");
+
+    // With `copyShadowRoots`, each shadow root's adopted sheets are rebuilt too. CSS locators
+    // pierce open shadow roots, so this finds the span inside the copied shadow host.
+    const shadowColor = await frame.locator(".shadow-text").evaluate((el) =>
+        getComputedStyle(el).color,
+    );
+    expect(shadowColor).toBe("rgb(70, 80, 90)");
 });
 
 test("invokes print and then fires onAfterPrint", async ({ page }) => {
