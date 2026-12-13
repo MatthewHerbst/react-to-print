@@ -10,8 +10,10 @@ permissions:
   contents: read
 
 jobs:
+  # Pinned rather than ubuntu-latest: Playwright only supports specific OS releases, and
+  # ubuntu-latest moving to 26.04 broke `playwright install --with-deps`
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -37,7 +39,7 @@ jobs:
         run: npm test
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
