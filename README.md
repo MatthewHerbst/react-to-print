@@ -51,7 +51,8 @@ It is also possible to lazy set the ref if your content being printed is dynamic
 | **`pageStyle`** | `string` | `react-to-print` sets some basic styles to help improve page printing, notably, removing the header and footer that most browsers add. Use this to override these styles and provide your own |
 | **`preserveAfterPrint`** | `boolean` | Preserve the print iframe after printing. This can be useful for debugging by inspecting the print iframe |
 | **`print`** | `(iframe: HTMLIFrameElement) => Promise<void>` | If passed, this function will be used instead of `window.print` to print the content. Use this to print in non-browser environments such as Electron |
-| **`printIframeProps`** | `{ allow?: string, referrerPolicy?: HTMLAttributeReferrerPolicy, sandbox?: string }` | Allows setting certain properties of the print iframe, primarily for privacy and security policies |
+| **`printDelay`** | `number` | The delay, in milliseconds, between the print content being ready and the print dialog being triggered. Some browsers, notably Safari, do not behave well without a short delay here. Defaults to `500` |
+| **`printIframeProps`** | `{ allow?: string, referrerPolicy?: HTMLAttributeReferrerPolicy, sandbox?: string, width?: string \| number, height?: string \| number }` | Allows setting certain properties of the print iframe, primarily for privacy and security policies. `width`/`height` set the iframe's size (defaulting to the document's client size); some content, particularly responsive layouts, may render differently depending on the iframe size |
 | **`suppressErrors`** | `boolean` | When passed, prevents `console` logging of errors |
 
 ## Compatibility
@@ -142,7 +143,7 @@ Not directly. We aren't able to print a PDF as we lose control once the print pr
 ```tsx
 const handlePrint = useReactToPrint({
   ...,
-  print: async (printIframe: HTMLIframeElement) => {
+  print: async (printIframe: HTMLIFrameElement) => {
     // Do whatever you want here, including asynchronous work
     await generateAndSavePDF(printIframe);
   },
@@ -170,7 +171,7 @@ class ComponentToPrint extends Component {
   }
 }
 
-function App {
+function App() {
   const contentRef = useRef(null);
   const handlePrint = useReactToPrint({ contentRef });
 
@@ -256,7 +257,7 @@ There is a fully-working example of how to use `react-to-print` with Electron av
 
 ### `link` elements not displaying styles properly
 
-Some frameworks such as Ruby on Rails will set `media="screen"` on `<link>` elements that don't have `screen` set. This can cause styles to appear incorrectly when printing. To fix, explicitly set `media="screen"` on your `<link>` elements. For `<link>` elements meant to apply only when printing, set `media="print"`.
+Stylesheets linked with `media="screen"` apply only to screens, so their styles will not apply when printing. If a stylesheet should apply both on screen and when printing, explicitly set `media="all"` on its `<link>` element. For stylesheets meant to apply only when printing, set `media="print"`. Check the rendered `<link>` elements if your framework sets the `media` attribute automatically.
 
 ## Helpful Style Tips
 
@@ -465,7 +466,7 @@ If you need to print the content of a scrolling container, you may encounter the
 To solve these problems, you need to modify the properties of the scrolling container when printing. You can pass a function to the `print` property, which will be called when printing. In this function, you can use the DOM API to query the scrolling container that needs to be modified, and then modify its properties to **control the scroll position**.
 
 ```javascript
-const customToPrint = (printWindow) => {
+const customToPrint = async (printWindow) => {
   const printContent = printWindow.contentDocument || printWindow.contentWindow?.document;
   const printedScrollContainer = printContent.querySelector('.scroll-container');
 

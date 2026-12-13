@@ -2,7 +2,7 @@ import {logMessages} from "./logMessage";
 import {startPrint} from "./startPrint";
 import {Font} from "../types/font";
 import type {UseReactToPrintOptions} from "../types/UseReactToPrintOptions";
-import { cloneShadowRoots } from "./clone";
+import { cloneShadowRoots, copyAdoptedStyleSheets } from "./clone";
 import { getErrorFromUnknown } from "./getErrorMessage";
 
 export interface HandlePrintWindowOnLoadData {
@@ -106,6 +106,8 @@ export function handlePrintWindowOnLoad(
 
     if (domDoc) {
         const appendedContentNode = domDoc.body.appendChild(clonedContentNode);
+        // Constructable stylesheets adopted by the host document are not part of the cloned markup
+        copyAdoptedStyleSheets(document, domDoc, domDoc, !!suppressErrors);
         if (copyShadowRoots) {
             cloneShadowRoots(contentNode, appendedContentNode, !!suppressErrors);
         }
