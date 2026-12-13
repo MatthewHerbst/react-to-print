@@ -119,9 +119,11 @@ describe("startPrint", () => {
             const nativePrint = stubNativePrint(contentWindow);
             let resolvePrint!: () => void;
             const print = vi.fn(() => new Promise<void>((resolve) => { resolvePrint = resolve; }));
+            // Record instead of asserting inside the callback: the library's promise chain would
+            // swallow a failed assertion thrown from onAfterPrint
+            let iframeMountedDuringOnAfterPrint: boolean | undefined;
             const onAfterPrint = vi.fn(() => {
-                // onAfterPrint runs before the iframe is removed
-                expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBe(iframe);
+                iframeMountedDuringOnAfterPrint = document.getElementById(DEFAULT_PRINT_WINDOW_ID) === iframe;
             });
 
             startPrint(iframe, { print, onAfterPrint, printDelay: 0 });
@@ -136,6 +138,8 @@ describe("startPrint", () => {
             await vi.advanceTimersByTimeAsync(0);
 
             expect(onAfterPrint).toHaveBeenCalledOnce();
+            // onAfterPrint runs before the iframe is removed
+            expect(iframeMountedDuringOnAfterPrint).toBe(true);
             expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
             // The native print is never used when a custom print is supplied
             expect(nativePrint).not.toHaveBeenCalled();

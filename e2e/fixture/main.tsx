@@ -22,9 +22,9 @@ function ShadowWidget() {
 
         const shadowRoot = host.attachShadow({ mode: "open" });
         const sheet = new CSSStyleSheet();
-        sheet.replaceSync(".shadow-text { color: rgb(70, 80, 90); }");
+        sheet.replaceSync(".shadow-content { color: rgb(70, 80, 90); }");
         shadowRoot.adoptedStyleSheets = [sheet];
-        shadowRoot.innerHTML = '<span class="shadow-text">Shadow content</span>';
+        shadowRoot.innerHTML = '<span class="shadow-content">Shadow content</span>';
     }, []);
 
     return <div id="shadow-host" ref={hostRef} />;
@@ -39,6 +39,8 @@ function App() {
         copyShadowRoots: true,
         documentTitle: "e2e-document-title",
         onAfterPrint: () => {
+            // Lets tests check that onAfterPrint ran after print()
+            (window as Window & { __afterPrintAt?: number }).__afterPrintAt = performance.now();
             setAfterPrintCount((count) => count + 1);
         },
     });

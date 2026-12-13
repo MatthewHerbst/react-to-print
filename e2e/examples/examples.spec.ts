@@ -2,12 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
     collectConsole,
+    DEFAULT_PAGE_STYLE_MARKER,
     installPrintCapture,
+    printCount,
     topLevelPrintCalls,
     waitForPrints,
     type ComputedStyleSubset,
+    type PrintCapture,
     type PrintSnapshot,
-} from "./printCapture";
+} from "../printCapture";
 
 /**
  * Drives every tab of the examples app (`npm start`) in a real browser and asserts on exactly what
@@ -18,12 +21,15 @@ const ORIGINAL_TITLE = "ReactToPrint Examples";
 const RED_CANVAS_PIXEL = [200, 0, 0, 255];
 
 let consoleOutput: ReturnType<typeof collectConsole>;
+let capture: PrintCapture;
 
 test.beforeEach(async ({ page }, testInfo) => {
     consoleOutput = collectConsole(page);
-    // Timing assertions need resources to load quickly so the measured time is the print delay
-    await installPrintCapture(page, { slowImages: !testInfo.tags.includes("@timing") });
-    await page.goto("/");
+    // Timing assertions need every resource to load immediately, so the measured time is the
+    // print delay alone. Every other test holds external images until after Print is clicked.
+    capture = await installPrintCapture(page, { holdImages: !testInfo.tags.includes("@timing") });
+    // Held images also hold the page's `load` event
+    await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("tab", { name: "Basic Class Component" })).toBeVisible();
 });
 
@@ -32,6 +38,7 @@ test.afterEach(async ({ page }) => {
     expect(await topLevelPrintCalls(page)).toBe(0);
     // No uncaught exceptions, whatever the example
     expect(consoleOutput.pageErrors).toEqual([]);
+    await capture.dispose();
 });
 
 async function openTab(page: Page, name: string) {
@@ -58,6 +65,9 @@ async function liveStyles(page: Page, selectors: string[]): Promise<Record<strin
                     fontFamily: computed.fontFamily,
                     fontWeight: computed.fontWeight,
                     fontStyle: computed.fontStyle,
+                    borderTopColor: computed.borderTopColor,
+                    borderTopStyle: computed.borderTopStyle,
+                    borderTopWidth: computed.borderTopWidth,
                 };
             }
         }
@@ -69,19 +79,38 @@ function logged(text: string) {
     return consoleOutput.messages.some((message) => message.text.includes(text));
 }
 
-/** Shared assertions for every example that prints `ComponentToPrint` with global styles */
-async function expectFaithfulPrint(page: Page, snapshot: PrintSnapshot) {
+function hasDefaultPageStyle(snapshot: PrintSnapshot) {
+    return snapshot.headStyleTexts.some((text) => text.includes(DEFAULT_PAGE_STYLE_MARKER));
+}
+
+/**
+ * Shared assertions for every example that prints `ComponentToPrint` with global styles and the
+ * custom `fonts`. `printOnlyStyles` lists styles that intentionally differ from the screen.
+ */
+async function expectFaithfulPrint(
+    page: Page,
+    snapshot: PrintSnapshot,
+    printOnlyStyles: Record<string, Partial<ComputedStyleSubset>> = {},
+) {
     // Every probed element is printed and looks exactly as it does on screen
     const live = await liveStyles(page, Object.keys(snapshot.styles));
     for (const [selector, printed] of Object.entries(snapshot.styles)) {
         expect(printed, `${selector} should be printed`).not.toBeNull();
-        expect(printed, `${selector} should print with its on-screen styles`).toEqual(live[selector]);
+        expect(printed, `${selector} should print with its on-screen styles`).toEqual({
+            ...live[selector],
+            ...printOnlyStyles[selector],
+        });
     }
 
     // Concrete values, so a regression that breaks the page AND the print is still caught
     expect(snapshot.styles[".column1"]?.color).toBe("rgb(255, 0, 0)");
     expect(snapshot.styles[".testClass"]?.backgroundColor).toBe("rgba(76, 175, 80, 0.3)");
     expect(snapshot.styles[".multi-rel"]?.backgroundColor).toBe("rgb(128, 0, 128)");
+    expect(snapshot.styles[".as-style"]?.backgroundColor).toBe("rgb(0, 0, 255)");
+    expect(snapshot.styles[".relativeCSS"]).toMatchObject({
+        borderTopColor: "rgb(255, 0, 0)",
+        borderTopWidth: "1px",
+    });
     // `document.adoptedStyleSheets` are rebuilt in the iframe
     expect(snapshot.styles[".adopted-sheet"]?.backgroundColor).toBe("rgb(0, 128, 128)");
     expect(snapshot.styles[".internalCustomFontInterThin"]).toMatchObject({
@@ -94,14 +123,28 @@ async function expectFaithfulPrint(page: Page, snapshot: PrintSnapshot) {
         fontWeight: "900",
     });
 
+    // The `fonts` option loads each font into the iframe before printing. InterLoadedByScript
+    // exists only through the FontFace API (no @font-face anywhere), so only `fonts` can provide it.
+    expect(snapshot.styles[".fontLoadedByScript"]?.fontFamily).toBe("InterLoadedByScript");
+    expect(snapshot.fonts).toEqual(expect.arrayContaining([
+        { family: "Inter", style: "normal", weight: "100", status: "loaded" },
+        { family: "Inter", style: "italic", weight: "900", status: "loaded" },
+        { family: "InterLoadedByScript", style: "normal", weight: "100", status: "loaded" },
+    ]));
+
     // Canvas paint is copied (cloneNode alone does not copy it)
     expect(snapshot.canvasPixels).toEqual([RED_CANVAS_PIXEL]);
 
-    // Every image finished loading before printing
+    // Every image finished loading before printing...
     expect(snapshot.images.length).toBe(2);
     for (const image of snapshot.images) {
         expect(image, `${image.src} should be loaded`).toMatchObject({ complete: true });
         expect(image.naturalWidth, `${image.src} should have decoded`).toBeGreaterThan(0);
+    }
+    // ...because the library waited for them: images were held until after Print was clicked
+    const releasedAt = await capture.imagesReleasedAt();
+    if (releasedAt !== undefined) {
+        expect(snapshot.printedAt).toBeGreaterThanOrEqual(releasedAt);
     }
     expect(snapshot.videoCount).toBe(3);
 
@@ -113,29 +156,29 @@ async function expectFaithfulPrint(page: Page, snapshot: PrintSnapshot) {
     for (const link of stylesheetLinks) {
         expect(link, `${link.href} should have loaded`).toMatchObject({ hasSheet: true });
     }
+    // `<link as="style">` preloads are copied as-is
+    expect(snapshot.headLinks).toContainEqual(expect.objectContaining({
+        href: "./styles/as-style.css",
+        rel: "preload",
+        as: "style",
+    }));
 }
 
 test.describe("Basic Class Component", () => {
     test("prints a faithful copy of the content, then calls onAfterPrint", async ({ page }) => {
         const panel = await openTab(page, "Basic Class Component");
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
 
         const [snapshot] = await waitForPrints(page, 1);
 
         await expectFaithfulPrint(page, snapshot);
         expect(snapshot.bodyText).toContain("Custom Text Here");
-        expect(snapshot.hasDefaultPageStyle).toBe(true);
+        expect(hasDefaultPageStyle(snapshot)).toBe(true);
 
         // documentTitle is applied to both documents while printing, then restored
         expect(snapshot.ownerTitle).toBe("AwesomeFileName");
         expect(snapshot.frameTitle).toBe("AwesomeFileName");
         await expect(page).toHaveTitle(ORIGINAL_TITLE);
-
-        // `fonts` are loaded into the iframe before printing
-        expect(snapshot.fonts).toEqual(expect.arrayContaining([
-            { family: "Inter", style: "normal", weight: "100", status: "loaded" },
-            { family: "Inter", style: "italic", weight: "900", status: "loaded" },
-        ]));
 
         // Shadow roots are only copied with `copyShadowRoots`
         expect(snapshot.shadowRootTexts).toEqual([]);
@@ -159,7 +202,7 @@ test.describe("Basic Class Component", () => {
         await panel.locator("select").selectOption("audi");
         await panel.locator("textarea").fill("Some notes");
 
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
         const [snapshot] = await waitForPrints(page, 1);
 
         expect(snapshot.form).toEqual({
@@ -176,42 +219,49 @@ test.describe("Basic Class Component", () => {
         const panel = await openTab(page, "Basic Class Component");
         const button = panel.getByRole("button", { name: "Print" });
 
-        await button.click();
+        await capture.clickPrint(button);
         await waitForPrints(page, 1);
         await expect(page.locator("#printWindow")).toHaveCount(0);
 
-        await button.click();
+        await capture.clickPrint(button);
         const snapshots = await waitForPrints(page, 2);
         await expect(page.locator("#printWindow")).toHaveCount(0);
 
         // The second print is just as complete as the first
         expect(snapshots[1].bodyText).toBe(snapshots[0].bodyText);
         expect(snapshots[1].canvasPixels).toEqual([RED_CANVAS_PIXEL]);
+        expect(snapshots[1].images.every((image) => image.complete && image.naturalWidth > 0)).toBe(true);
     });
 });
 
 test.describe("Custom Print", () => {
-    test("hands the iframe to the custom print function instead of printing", async ({ page }) => {
+    test("hands the print iframe to the custom print function instead of printing", async ({ page }) => {
         const panel = await openTab(page, "Custom Print");
-        await panel.getByRole("button", { name: "Print" }).click();
+        const completed = page.waitForEvent("console", (msg) => msg.text().includes("Mock custom print of iframe complete"));
+
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
 
         // The iframe is mounted while the custom print function runs (it takes 1.5s)...
         await expect(page.locator("#printWindow")).toBeAttached();
         await expect(page.frameLocator("#printWindow").locator(".testClass")).toBeVisible();
 
-        // ...and removed once the returned Promise resolves
-        await expect.poll(() => logged("Mock custom print of iframe complete")).toBe(true);
+        // ...the function receives that iframe...
+        const message = await completed;
+        const receivedId = await message.args()[1].evaluate((el) => el instanceof HTMLIFrameElement ? el.id : null);
+        expect(receivedId).toBe("printWindow");
+
+        // ...and it is removed once the returned Promise resolves
         await expect(page.locator("#printWindow")).toHaveCount(0);
 
         // The native print dialog was never opened
-        expect(await page.evaluate(() => window.__printSnapshots!.length)).toBe(0);
+        expect(await printCount(page)).toBe(0);
     });
 });
 
 test.describe("Lazy Content", () => {
     test("prints content passed to the print function at call time", async ({ page }) => {
         const panel = await openTab(page, "Lazy Content");
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
 
         const [snapshot] = await waitForPrints(page, 1);
         await expectFaithfulPrint(page, snapshot);
@@ -225,11 +275,11 @@ test.describe("On Before Print", () => {
         const panel = await openTab(page, "On Before Print");
         await expect(panel).toContainText("Some cool original text");
 
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
 
         // While onBeforePrint is pending, nothing has been printed
         await expect(panel.locator(".indicator")).toHaveText("onBeforePrint: Loading...");
-        expect(await page.evaluate(() => window.__printSnapshots!.length)).toBe(0);
+        expect(await printCount(page)).toBe(0);
 
         const [snapshot] = await waitForPrints(page, 1);
         expect(snapshot.bodyText).toContain("New, Updated Text!");
@@ -242,7 +292,7 @@ test.describe("On Before Print", () => {
 test.describe("Copy Shadow Root Content", () => {
     test("copies shadow roots and their adopted stylesheets", async ({ page }) => {
         const panel = await openTab(page, "Copy Shadow Root Content");
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
 
         const [snapshot] = await waitForPrints(page, 1);
         await expectFaithfulPrint(page, snapshot);
@@ -259,7 +309,7 @@ test.describe("Copy Shadow Root Content", () => {
 test.describe("Dynamic Document Title", () => {
     test("evaluates the documentTitle function at print time", async ({ page }) => {
         const panel = await openTab(page, "Dynamic Document Title");
-        await panel.getByRole("button", { name: "Print with Dynamic Timestamp" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print with Dynamic Timestamp" }));
 
         const [snapshot] = await waitForPrints(page, 1);
         expect(snapshot.ownerTitle).toMatch(/^PrintedDocument_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/);
@@ -272,35 +322,46 @@ test.describe("Custom Options", () => {
     test("applies bodyClass, pageStyle, printIframeProps, printDelay and preserveAfterPrint", { tag: "@timing" }, async ({ page }) => {
         const panel = await openTab(page, "Custom Options");
 
-        const clickedAt = await page.evaluate(() => performance.now());
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
         const [snapshot] = await waitForPrints(page, 1);
 
-        await expectFaithfulPrint(page, snapshot);
+        // bodyClass lets print-only CSS apply: `.print-body .relativeCSS` dashes the border
         expect(snapshot.bodyClasses).toEqual(expect.arrayContaining(["print-body", "custom-options"]));
-        expect(snapshot.headStyleTexts).toContain("@page { size: A4 portrait; margin: 12mm; }");
+        await expectFaithfulPrint(page, snapshot, { ".relativeCSS": { borderTopStyle: "dashed" } });
+
         // A custom pageStyle replaces the default one
-        expect(snapshot.hasDefaultPageStyle).toBe(false);
-        expect(snapshot.iframe).toEqual({ width: "800", height: "600" });
-        // printDelay: 1000 (default is 500). Resources load near-instantly in this test, so
-        // printing any earlier means the option was ignored
-        expect(snapshot.printedAt - clickedAt).toBeGreaterThanOrEqual(1000);
+        expect(snapshot.headStyleTexts).toContain(
+            "@page { margin: 12mm; } @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }",
+        );
+        expect(hasDefaultPageStyle(snapshot)).toBe(false);
+
+        expect(snapshot.iframe).toEqual({
+            width: "800",
+            height: "600",
+            allow: "fullscreen",
+            referrerPolicy: "no-referrer",
+        });
+
+        // printDelay: 1000 (default 500), measured from when the iframe loaded. Every resource
+        // loads immediately in this test, so printing any earlier means the option was ignored.
+        expect(snapshot.iframeLoadedAt).not.toBeNull();
+        expect(snapshot.printedAt - snapshot.iframeLoadedAt!).toBeGreaterThanOrEqual(1000);
 
         // preserveAfterPrint keeps the iframe mounted after onAfterPrint
         await expect.poll(() => logged("`onAfterPrint` called")).toBe(true);
         await expect(page.locator("#printWindow")).toHaveCount(1);
 
         // Printing again replaces the preserved iframe rather than stacking a second one
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
         await waitForPrints(page, 2);
         await expect(page.locator("#printWindow")).toHaveCount(1);
     });
 });
 
 test.describe("Ignore Global Styles", () => {
-    test("does not copy the page's global styles", async ({ page }) => {
+    test("does not copy the page's global <style>s and <link>s", async ({ page }) => {
         const panel = await openTab(page, "Ignore Global Styles");
-        await panel.getByRole("button", { name: "Print" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
 
         const [snapshot] = await waitForPrints(page, 1);
         expect(snapshot.ownerTitle).toBe("UnstyledFileName");
@@ -309,7 +370,7 @@ test.describe("Ignore Global Styles", () => {
         // Only the default page style is in <head>: no global <style>s or <link>s were copied
         expect(snapshot.headLinks).toEqual([]);
         expect(snapshot.headStyleTexts).toHaveLength(1);
-        expect(snapshot.hasDefaultPageStyle).toBe(true);
+        expect(hasDefaultPageStyle(snapshot)).toBe(true);
         expect(snapshot.styles[".column1"]?.color).not.toBe("rgb(255, 0, 0)");
         expect(snapshot.styles[".multi-rel"]?.backgroundColor).toBe("rgba(0, 0, 0, 0)");
 
@@ -321,18 +382,18 @@ test.describe("Ignore Global Styles", () => {
 test.describe("On Print Error", () => {
     test("routes an onBeforePrint rejection to onPrintError without printing", async ({ page }) => {
         const panel = await openTab(page, "On Print Error");
-        await panel.getByRole("button", { name: "Print (failing onBeforePrint)" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print (failing onBeforePrint)" }));
 
         await expect(panel.getByRole("alert")).toHaveText("onBeforePrint: Data for the printout failed to load");
         await expect(page.locator("#printWindow")).toHaveCount(0);
-        expect(await page.evaluate(() => window.__printSnapshots!.length)).toBe(0);
+        expect(await printCount(page)).toBe(0);
     });
 
     test("routes a custom print rejection to onPrintError", async ({ page }) => {
         const panel = await openTab(page, "On Print Error");
-        await panel.getByRole("button", { name: "Print (failing custom print)" }).click();
+        await capture.clickPrint(panel.getByRole("button", { name: "Print (failing custom print)" }));
 
         await expect(panel.getByRole("alert")).toHaveText("print: The custom print service is unavailable");
-        expect(await page.evaluate(() => window.__printSnapshots!.length)).toBe(0);
+        expect(await printCount(page)).toBe(0);
     });
 });

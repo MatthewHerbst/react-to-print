@@ -5,8 +5,9 @@ import { CUSTOM_FONTS } from "../fonts";
 import { useReactToPrint } from "../../src/hooks/useReactToPrint";
 
 /**
- * Demonstrates the options that customize the print iframe itself: extra `<body>` classes, a custom
- * `@page` style, the iframe's dimensions, the delay before printing, and keeping the iframe mounted
+ * Demonstrates the options that customize the print iframe itself: extra `<body>` classes (which
+ * print-only CSS can target, here `.print-body .relativeCSS` dashes the border), a custom page style,
+ * the iframe's dimensions and attributes, the delay before printing, and keeping the iframe mounted
  * after printing so it can be inspected in the developer tools.
  */
 export const CustomOptions = () => {
@@ -22,11 +23,14 @@ export const CustomOptions = () => {
     documentTitle: "CustomOptionsFileName",
     fonts: CUSTOM_FONTS,
     onAfterPrint: handleAfterPrint,
-    pageStyle: "@page { size: A4 portrait; margin: 12mm; }",
+    // A custom pageStyle replaces the default one, so keep its background-color printing rules
+    pageStyle: "@page { margin: 12mm; } @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }",
     preserveAfterPrint: true,
     printDelay: 1000,
     printIframeProps: {
+      allow: "fullscreen",
       height: 600,
+      referrerPolicy: "no-referrer",
       width: 800,
     },
   });
@@ -34,8 +38,9 @@ export const CustomOptions = () => {
   return (
     <div>
       <h3>
-        Prints after a 1 second delay from an 800x600 iframe that is kept in the DOM after printing
-        (look for <code>#printWindow</code> in the developer tools)
+        Prints with 12mm margins and a dashed border after a 1 second delay, from an 800x600 iframe
+        that is kept in the DOM after printing (look for <code>#printWindow</code> in the developer
+        tools)
       </h3>
       <button onClick={printFn}>Print</button>
       <ComponentToPrint ref={componentRef} />

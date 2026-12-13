@@ -42,15 +42,12 @@ describe("useReactToPrint", () => {
         document.body.innerHTML = "";
     });
 
-    it("returns a stable callback", () => {
-        const result = setup({});
-        expect(typeof result.current.handlePrint).toBe("function");
-    });
-
     it("runs onBeforePrint before mounting the print iframe", async () => {
         const order: string[] = [];
+        let iframeMountedDuringOnBeforePrint: boolean | undefined;
         const onBeforePrint = vi.fn(() => {
             order.push("before");
+            iframeMountedDuringOnBeforePrint = document.getElementById(DEFAULT_PRINT_WINDOW_ID) !== null;
             return Promise.resolve();
         });
         const print = vi.fn(() => {
@@ -66,6 +63,7 @@ describe("useReactToPrint", () => {
         });
 
         expect(onBeforePrint).toHaveBeenCalledOnce();
+        expect(iframeMountedDuringOnBeforePrint).toBe(false);
         expect(print).toHaveBeenCalledOnce();
         expect(order).toEqual(["before", "print"]);
     });

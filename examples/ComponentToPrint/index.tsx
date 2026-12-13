@@ -7,15 +7,29 @@ import * as React from 'react';
 
 import image from '../test_image.png';
 
+// Constructable stylesheets are not available in every browser (e.g. Safari before 16.4). Skip
+// that demonstration there rather than breaking every example.
+const supportsConstructableStyleSheets =
+  "adoptedStyleSheets" in Document.prototype && "replaceSync" in CSSStyleSheet.prototype;
+
+function createSheet(cssText: string): CSSStyleSheet | null {
+  if (!supportsConstructableStyleSheets) {
+    return null;
+  }
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(cssText);
+  return sheet;
+}
+
 // A constructable stylesheet adopted by the document, as CSS-in-JS and web component libraries do.
 // These rules are not part of any <style>/<link> element, so they must be copied separately.
-const documentAdoptedSheet = new CSSStyleSheet();
-documentAdoptedSheet.replaceSync(".adopted-sheet { background-color: teal; height: 20px; width: 100%; }");
-document.adoptedStyleSheets = [...document.adoptedStyleSheets, documentAdoptedSheet];
+const documentAdoptedSheet = createSheet(".adopted-sheet { background-color: teal; height: 20px; width: 100%; }");
+if (documentAdoptedSheet) {
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, documentAdoptedSheet];
+}
 
 // A constructable stylesheet adopted by the shadow root below (only printed with `copyShadowRoots`)
-const shadowAdoptedSheet = new CSSStyleSheet();
-shadowAdoptedSheet.replaceSync(".shadow-content { color: darkorange; font-weight: bold; }");
+const shadowAdoptedSheet = createSheet(".shadow-content { color: darkorange; font-weight: bold; }");
 
 interface ComponentToPrintProps {
   text?: string;
@@ -45,7 +59,9 @@ export const ComponentToPrint = React.forwardRef<HTMLDivElement | null, Componen
     // A host can only have one shadow root (React StrictMode runs effects twice)
     const shadowRoot = host && !host.shadowRoot ? host.attachShadow({ mode: 'open' }) : null;
     if (shadowRoot) {
-      shadowRoot.adoptedStyleSheets = [shadowAdoptedSheet];
+      if (shadowAdoptedSheet) {
+        shadowRoot.adoptedStyleSheets = [shadowAdoptedSheet];
+      }
       const div = document.createElement('div');
       div.className = 'shadow-content';
       div.innerHTML = 'Shadow DOM Content';
@@ -65,7 +81,7 @@ export const ComponentToPrint = React.forwardRef<HTMLDivElement | null, Componen
         href="../disabled.css"
       />
       <style type="text/css" media="print">{"@page { size: landscape; }"}</style>
-      <link href="./as-style.css" rel="stylesheet" />
+      <link href="./styles/as-style.css" rel="stylesheet" />
       <div className="flash" />
       <table className="testClass">
         <thead>
@@ -119,6 +135,7 @@ export const ComponentToPrint = React.forwardRef<HTMLDivElement | null, Componen
               <div className="internalCustomFrontInterBlackItalic">
                 Some Cool Font Text
               </div>
+              <div className="fontLoadedByScript">Font loaded with the FontFace API</div>
             </td>
           </tr>
           <tr>

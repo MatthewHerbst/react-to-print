@@ -49,3 +49,4 @@ lib
 /test-results/
 /playwright-report/
 /playwright/.cache/
+.check-dist-*/

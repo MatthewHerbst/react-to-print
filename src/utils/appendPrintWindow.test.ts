@@ -82,4 +82,18 @@ describe("appendPrintWindow", () => {
         expect(handlePrintWindowOnLoadMock).toHaveBeenCalledOnce();
         expect(handlePrintWindowOnLoadMock).toHaveBeenCalledWith(iframe, data, {});
     });
+
+    it("waits for a load that fires after append, as `srcdoc` iframes do in browsers", () => {
+        const iframe = document.createElement("iframe");
+        const data = makeData();
+        // Insert without triggering jsdom's synchronous about:blank load, so the load can be
+        // delivered later, the way a real browser loads the library's `srcdoc` document
+        vi.spyOn(document.body, "appendChild").mockImplementation((node) => node);
+
+        appendPrintWindow(iframe, data, {});
+        expect(handlePrintWindowOnLoadMock).not.toHaveBeenCalled();
+
+        iframe.dispatchEvent(new Event("load"));
+        expect(handlePrintWindowOnLoadMock).toHaveBeenCalledExactlyOnceWith(iframe, data, {});
+    });
 });

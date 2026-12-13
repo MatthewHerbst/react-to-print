@@ -1,16 +1,15 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Declarations must mirror src/ (dist/index.d.ts, not dist/src/index.d.ts)
+    "rootDir": "./src"
+  },
+  "include": [
+    "./src"
+  ],
   "exclude": [
-    "vite.config.dev.ts",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "playwright.config.ts",
-    "e2e",
     "src/test",
     "src/**/*.test.ts",
     "src/**/*.test.tsx"
-  ],
-  "include": [
-    "./src"
   ]
 }

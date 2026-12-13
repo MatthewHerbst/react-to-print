@@ -510,7 +510,7 @@ Set the container to `overflow: visible; height: fit-content` when printing, can
 
 ## Running locally
 
-*NOTE*: The library is built and tested locally using Node ^20.
+*NOTE*: The library is built and tested using Node 24 (see `.nvmrc`). The test tooling requires Node 22.22+ or 24.15+.
 
 - Clone the repo
 - `npm ci`
@@ -521,7 +521,8 @@ Set the container to `overflow: visible; height: fit-content` when printing, can
 - `npm test` — run the unit/integration tests (Vitest + jsdom)
 - `npm run test:watch` — run the unit tests in watch mode
 - `npm run test:e2e` — run the real-browser tests (Playwright). The first run requires the browser binaries: `npx playwright install chromium`
-- `npm run typecheck` — type-check the library, tests, and e2e suite
+- `npm run typecheck` — type-check the library, tests, examples, and e2e suite
+- `npm run check:dist` — after `npm run build`, check the built package the way consumers see it (exports, external React, types, published files)
 
 Unit tests live alongside the source as `*.test.ts(x)` files and cover the utilities and the hook's wiring. The Playwright tests under `e2e/` run in a real browser, which jsdom cannot fully emulate. They drive every tab of the examples app (`npm start`) and assert on exactly what the print iframe contains when `print()` is called: styles matching the page, canvas paint, form state, fonts, images, shadow roots, and titles. External network requests are stubbed so the tests never depend on third-party sites. When adding an option or fixing a bug, consider adding an example for it in `examples/` along with a test in `e2e/examples/`.
 

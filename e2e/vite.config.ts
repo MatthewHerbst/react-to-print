@@ -6,7 +6,12 @@ import { defineConfig } from "vite";
 export default defineConfig({
     plugins: [react()],
     root: resolve(__dirname, "fixture"),
+    // Its own dependency cache: the examples server runs at the same time, and a shared cache
+    // lets each server replace the other's optimized dependencies mid-run
+    cacheDir: resolve(__dirname, "../node_modules/.vite-e2e-fixture"),
     server: {
         port: 5174,
+        // Tests assert on console output themselves; don't echo it into the test log
+        forwardConsole: false,
     },
 });

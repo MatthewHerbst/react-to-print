@@ -36,7 +36,7 @@ export default defineConfig({
             timeout: 120_000,
         },
         {
-            command: `vite -c vite.config.dev.ts --port ${EXAMPLES_PORT} --strictPort`,
+            command: `vite -c e2e/vite.examples.config.ts --port ${EXAMPLES_PORT} --strictPort`,
             url: `http://localhost:${EXAMPLES_PORT}`,
             reuseExistingServer: !process.env.CI,
             timeout: 120_000,
