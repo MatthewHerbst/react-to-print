@@ -2,33 +2,6 @@ import {logMessages} from "./logMessage";
 import {getErrorFromUnknown} from "./getErrorMessage";
 
 /**
- * Serializes the rules of a stylesheet. `@import` rules are inlined because `replaceSync` silently
- * drops them. Imported sheets that cannot be read (for example cross-origin) are reported via
- * `onSkippedImport` and skipped.
- */
-function serializeRules(
-    rules: CSSRuleList,
-    onSkippedImport: (rule: CSSImportRule, error: unknown) => void,
-): string {
-    let cssText = "";
-    for (let i = 0; i < rules.length; i++) {
-        const rule = rules[i];
-        if (rule instanceof CSSImportRule) {
-            try {
-                const imported = serializeRules(rule.styleSheet!.cssRules, onSkippedImport);
-                const media = rule.media.mediaText;
-                cssText += media ? `@media ${media} {\r\n${imported}}\r\n` : imported;
-            } catch (error: unknown) {
-                onSkippedImport(rule, error);
-            }
-        } else {
-            cssText += `${rule.cssText}\r\n`;
-        }
-    }
-    return cssText;
-}
-
-/**
  * Copies constructable stylesheets (`adoptedStyleSheets`) from a source document or shadow root to a
  * target document or shadow root. These sheets are not represented in `innerHTML`, so without this
  * any styles applied via `adoptedStyleSheets` - common with web component frameworks such as Lit -
@@ -37,8 +10,10 @@ function serializeRules(
  * The source sheets belong to the main document and cannot be adopted directly by the print
  * iframe's document (browsers throw "Sharing constructed stylesheets in multiple documents is not
  * allowed"). We therefore reconstruct each sheet in the target document from its serialized rules,
- * preserving its media and disabled state. Note that a sheet's `baseURL` cannot be read, so relative
- * `url(...)` references resolve against the print document instead.
+ * preserving its media and disabled state. Constructed sheets cannot contain `@import` rules, so
+ * serializing `cssRules` captures everything. A sheet's `baseURL` cannot be read, so relative
+ * `url(...)` references resolve against the print document's base URL, which matches the host page
+ * unless the sheet was created with a custom `baseURL`.
  */
 export function copyAdoptedStyleSheets(
     sourceRoot: DocumentOrShadowRoot,
@@ -63,17 +38,11 @@ export function copyAdoptedStyleSheets(
 
     for (const sourceSheet of sourceRoot.adoptedStyleSheets) {
         try {
-            const cssText = serializeRules(sourceSheet.cssRules, (rule, error) => {
-                logMessages({
-                    messages: [
-                        "`react-to-print` was unable to inline an `@import` in a constructable stylesheet and will skip it.",
-                        rule,
-                        `Original error: ${getErrorFromUnknown(error).message}`,
-                    ],
-                    level: "warning",
-                    suppressErrors,
-                });
-            });
+            let cssText = "";
+            const cssRules = sourceSheet.cssRules;
+            for (let i = 0; i < cssRules.length; i++) {
+                cssText += `${cssRules[i].cssText}\r\n`;
+            }
 
             const newSheet = new targetWindow.CSSStyleSheet({media: sourceSheet.media.mediaText});
             newSheet.replaceSync(cssText);
