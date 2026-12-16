@@ -14,9 +14,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const failures = [];
+const failures: string[] = [];
 
-function check(condition, message) {
+function check(condition: boolean, message: string) {
     if (!condition) {
         failures.push(message);
     }
@@ -80,7 +80,7 @@ try {
 const pack = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: root, encoding: "utf8" });
 check(pack.status === 0, `npm pack failed: ${pack.stderr}`);
 if (pack.status === 0) {
-    const files = JSON.parse(pack.stdout)[0].files.map((file) => file.path);
+    const files: string[] = JSON.parse(pack.stdout)[0].files.map((file: { path: string }) => file.path);
     const allowed = /^(dist\/.+\.(js|mjs|d\.ts)|package\.json|README\.md|LICENSE|CHANGELOG\.md)$/;
     const unexpected = files.filter((file) => !allowed.test(file) || /\.test\.|(^|\/)test\//.test(file));
     check(unexpected.length === 0, `unexpected files in the package: ${unexpected.join(", ")}`);

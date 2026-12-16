@@ -13,6 +13,7 @@
     "module": "ESNext", // Required for Vite
     "moduleResolution": "bundler",
     "outDir": "dist",
+    "rootDir": ".", // scripts/ imports the package by name; tsconfig.build.json narrows this to ./src
     "removeComments": true, // Strips all comments from TypeScript files when converting into JavaScript- you rarely read compiled code so this saves space
     "target": "ES2020",
     "skipLibCheck": true,
@@ -36,6 +37,7 @@
     "./src",
     "./e2e",
     "./examples",
+    "./scripts",
     "*.ts"
   ]
 }
