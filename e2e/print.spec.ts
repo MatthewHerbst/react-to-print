@@ -78,6 +78,14 @@ test("calls print() once, then onAfterPrint, then removes the iframe", async ({ 
     expect(await printCount(page)).toBe(1);
 });
 
+test("applies a bodyClass containing irregular whitespace and still prints", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-body-class-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    expect(snapshot.bodyClasses).toEqual(["print-body", "print-fixture", "is-printing"]);
+    expect(snapshot.bodyText).toContain("Printable heading");
+});
+
 test("applies the documentTitle during printing and restores it afterwards", async ({ page }) => {
     const originalTitle = await page.title();
     await capture.clickPrint(page.locator("#print-button"));

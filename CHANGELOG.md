@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- FIX [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): `bodyClass` now tolerates extra whitespace (repeated, leading or trailing spaces, tabs, newlines). Previously that created an empty class name, which threw inside the print iframe's load handler and silently prevented printing
 - CHORE [852](https://github.com/MatthewHerbst/react-to-print/pull/852): Add a test suite — Vitest + jsdom unit/integration tests for the utilities and hook, Playwright real-browser tests that print every example and inspect the print iframe, and a GitHub Actions CI workflow running lint, typecheck, build, and tests. The examples app gains tabs for `adoptedStyleSheets`, `bodyClass`/`pageStyle`/`printIframeProps`/`printDelay`/`preserveAfterPrint`, `ignoreGlobalStyles`, and `onPrintError`. Also upgrades the build tooling to Vite 8 and `@vitejs/plugin-react` 6; the published bundle's exports and type declarations are unchanged
 - FIX [851](https://github.com/MatthewHerbst/react-to-print/pull/851): Respect `documentTitle` on mobile browsers. Their print dialogs read the title after `print()` returns, so the original title is now restored once the dialog has opened (together with `onAfterPrint`) instead of immediately ([791](https://github.com/MatthewHerbst/react-to-print/issues/791))
 - FEAT [850](https://github.com/MatthewHerbst/react-to-print/pull/850): Add `printDelay` option to configure the delay before the print dialog is triggered (previously hardcoded to 500ms) ([792](https://github.com/MatthewHerbst/react-to-print/issues/792))
