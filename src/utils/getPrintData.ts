@@ -30,8 +30,10 @@ export function getPrintData(
     const clonedContentNode = contentNode.cloneNode(true);
 
     const globalLinkNodes = document.querySelectorAll("link[rel~='stylesheet'], link[as='style']");
-    const clonedImgNodes = (clonedContentNode as Element).querySelectorAll("img");
-    const clonedVideoNodes = (clonedContentNode as Element).querySelectorAll("video");
+    // Content may be a `Text` node, which has no descendants to query
+    const isElement = contentNode.nodeType === Node.ELEMENT_NODE;
+    const clonedImgNodes = isElement ? (clonedContentNode as Element).querySelectorAll("img") : [];
+    const clonedVideoNodes = isElement ? (clonedContentNode as Element).querySelectorAll("video") : [];
 
     const numFonts = fonts ? fonts.length : 0;
 
@@ -47,6 +49,6 @@ export function getPrintData(
         clonedImgNodes,
         clonedVideoNodes,
         numResourcesToLoad,
-        originalCanvasNodes: (contentNode as Element).querySelectorAll("canvas")
+        originalCanvasNodes: isElement ? (contentNode as Element).querySelectorAll("canvas") : [],
     };
 }

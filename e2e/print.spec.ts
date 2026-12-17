@@ -45,6 +45,13 @@ test("prints the cloned content", async ({ page }) => {
     expect(snapshot.bodyText).toContain("Some printable content");
 });
 
+test("prints a Text node returned by the content callback", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-text-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    expect(snapshot.bodyText).toBe("Printable text node");
+});
+
 test("copies global <style> rules into the print iframe", async ({ page }) => {
     await capture.clickPrint(page.locator("#print-button"));
 

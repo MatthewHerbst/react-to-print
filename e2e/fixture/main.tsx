@@ -45,10 +45,16 @@ function App() {
         },
     });
 
+    // Prints a bare Text node, which `ContentNode` allows as content
+    const handlePrintText = useReactToPrint({});
+
     return (
         <div>
             <button id="print-button" onClick={() => handlePrint()}>
                 Print
+            </button>
+            <button id="print-text-button" onClick={() => handlePrintText(() => document.createTextNode("Printable text node"))}>
+                Print text node
             </button>
             <div id="after-print-count" data-count={afterPrintCount}>
                 {afterPrintCount}

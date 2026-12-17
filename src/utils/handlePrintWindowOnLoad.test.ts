@@ -547,6 +547,23 @@ describe("handlePrintWindowOnLoad", () => {
         });
     });
 
+    describe("Text node content", () => {
+        it("appends a Text node to the iframe body and prints, skipping element-only steps", () => {
+            const text = document.createTextNode("plain text content");
+            document.body.appendChild(text);
+            const iframe = mountIframe();
+            const data = getPrintData(() => text, {})!;
+
+            handlePrintWindowOnLoad(iframe, data, { copyShadowRoots: true });
+
+            const doc = iframe.contentDocument!;
+            expect(doc.body.lastChild).toBe(data.clonedContentNode);
+            expect(doc.body.textContent).toBe("plain text content");
+            expect(startPrintMock).toHaveBeenCalledOnce();
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+    });
+
     describe("form state", () => {
         it("copies the selected value of each <select>", () => {
             const content = makeContent(
