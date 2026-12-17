@@ -501,6 +501,51 @@ describe("handlePrintWindowOnLoad", () => {
             expect(errorSpy).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ["stalled then loadeddata", ["stalled", "loadeddata"]],
+            ["stalled twice", ["stalled", "stalled"]],
+            ["error then stalled", ["error", "stalled"]],
+            ["loadeddata then stalled", ["loadeddata", "stalled"]],
+        ])("counts a video only once when it fires %s, so a slow image is still waited for", (_label, events) => {
+            const { domDoc, data, iframe } = run(
+                "<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>",
+            );
+            expect(data.numResourcesToLoad).toBe(2);
+            const video = domDoc.querySelector("video")!;
+
+            events.forEach((eventType) => {
+                dispatch(video, eventType);
+            });
+            expect(startPrintMock).not.toHaveBeenCalled();
+
+            FakeImage.bySrc("https://example.com/slow.png").onload!();
+            expect(startPrintMock).toHaveBeenCalledExactlyOnceWith(iframe, {});
+        });
+
+        it("lets the first event settle a video: a stall after loadeddata is ignored, not logged as an error", () => {
+            const { domDoc } = run("<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>");
+            const video = domDoc.querySelector("video")!;
+
+            dispatch(video, "loadeddata");
+            dispatch(video, "stalled");
+
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(debugSpy).toHaveBeenCalledOnce();
+            expect(firstMessage(debugSpy)).toContain("already been handled");
+        });
+
+        it("logs a stalled video's error only once, even if it stalls again and then loads", () => {
+            const { domDoc } = run("<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>");
+            const video = domDoc.querySelector("video")!;
+
+            dispatch(video, "stalled");
+            dispatch(video, "stalled");
+            dispatch(video, "loadeddata");
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toContain("Loading video stalled, skipping");
+        });
+
         it("marks a video with no src and no poster as errored", () => {
             run("<video></video>");
 
