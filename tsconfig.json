@@ -13,6 +13,7 @@
     "module": "ESNext", // Required for Vite
     "moduleResolution": "bundler",
     "outDir": "dist",
+    "rootDir": ".", // scripts/ imports the package by name; tsconfig.build.json narrows this to ./src
     "removeComments": true, // Strips all comments from TypeScript files when converting into JavaScript- you rarely read compiled code so this saves space
     "target": "ES2020",
     "skipLibCheck": true,
@@ -32,12 +33,11 @@
     "noUnusedLocals": true, // Report errors on unused local variables.
     "noUnusedParameters": true, // Report errors on unused parameters in functions
   },
-  "exclude": [
-    "vite.config.dev.ts",
-    "vite.config.ts"
-  ],
   "include": [
     "./src",
+    "./e2e",
+    "./examples",
+    "./scripts",
     "*.ts"
   ]
 }

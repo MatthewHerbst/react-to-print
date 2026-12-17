@@ -10,6 +10,9 @@ import "./styles/index.css";
 import { OnBeforePrint } from './OnBeforePrint';
 import { CopyShadowRootContent } from "./CopyShadowRootContent";
 import { DynamicDocumentTitle } from "./DynamicDocumentTitle";
+import { CustomOptions } from "./CustomOptions";
+import { IgnoreGlobalStyles } from "./IgnoreGlobalStyles";
+import { OnPrintError } from "./OnPrintError";
 
 function Example() {
   return (
@@ -23,6 +26,9 @@ function Example() {
           <Tab>On Before Print</Tab>
           <Tab>Copy Shadow Root Content</Tab>
           <Tab>Dynamic Document Title</Tab>
+          <Tab>Custom Options</Tab>
+          <Tab>Ignore Global Styles</Tab>
+          <Tab>On Print Error</Tab>
         </TabList>
         <TabPanel><BasicComponent /></TabPanel>
         <TabPanel><CustomPrint /></TabPanel>
@@ -30,6 +36,9 @@ function Example() {
         <TabPanel><OnBeforePrint /></TabPanel>
         <TabPanel><CopyShadowRootContent /></TabPanel>
         <TabPanel><DynamicDocumentTitle /></TabPanel>
+        <TabPanel><CustomOptions /></TabPanel>
+        <TabPanel><IgnoreGlobalStyles /></TabPanel>
+        <TabPanel><OnPrintError /></TabPanel>
       </Tabs>
     </div>
   );

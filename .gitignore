@@ -44,3 +44,9 @@ lib
 
 # LLMs
 .claude
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+.check-dist-*/
