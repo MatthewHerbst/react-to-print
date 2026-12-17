@@ -87,7 +87,7 @@ export interface UseReactToPrintOptions {
         width?: IframeHTMLAttributes<HTMLIFrameElement>["width"],
 
     };
-    /** When passed, prevents `console` logging of errors */
+    /** When passed, prevents all `console` logging (errors, warnings, and debug messages) */
     suppressErrors?: boolean;
     /** When passed, shadow root content will be copied */
     copyShadowRoots?: boolean;
