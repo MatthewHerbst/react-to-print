@@ -106,8 +106,12 @@ export function handlePrintWindowOnLoad(
 
     if (domDoc) {
         const appendedContentNode = domDoc.body.appendChild(clonedContentNode);
-        // Constructable stylesheets adopted by the host document are not part of the cloned markup
-        copyAdoptedStyleSheets(document, domDoc, domDoc, !!suppressErrors);
+        // Constructable stylesheets adopted by the host document are not part of the cloned markup.
+        // They are global styles, so `ignoreGlobalStyles` skips them too.
+        if (!ignoreGlobalStyles) {
+            copyAdoptedStyleSheets(document, domDoc, domDoc, !!suppressErrors);
+        }
+        // Shadow roots' own adopted sheets are component-scoped and are copied regardless
         if (copyShadowRoots) {
             cloneShadowRoots(contentNode, appendedContentNode, !!suppressErrors);
         }
