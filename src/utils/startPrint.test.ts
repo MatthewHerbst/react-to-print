@@ -405,6 +405,64 @@ describe("startPrint", () => {
             expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
         });
 
+        it.each(MOBILE_USER_AGENTS)("keeps documentTitle applied until the print dialog has opened on mobile (%s)", async (userAgent) => {
+            // Mobile print dialogs read the title after print() returns (#791)
+            setUserAgent(userAgent);
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            iframe.contentDocument!.title = "Iframe page";
+            stubNativePrint(contentWindow);
+
+            startPrint(iframe, { documentTitle: "Invoice 42", preserveAfterPrint: true, printDelay: 0 });
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(document.title).toBe("Invoice 42");
+            expect(iframe.contentDocument!.title).toBe("Invoice 42");
+
+            await vi.advanceTimersByTimeAsync(499);
+            expect(document.title).toBe("Invoice 42");
+            expect(iframe.contentDocument!.title).toBe("Invoice 42");
+
+            await vi.advanceTimersByTimeAsync(1);
+            expect(document.title).toBe("Host page");
+            expect(iframe.contentDocument!.title).toBe("Iframe page");
+        });
+
+        it.each([DESKTOP_USER_AGENT, ...MOBILE_USER_AGENTS])("restores the titles before onAfterPrint runs and the iframe is removed (%s)", async (userAgent) => {
+            setUserAgent(userAgent);
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            iframe.contentDocument!.title = "Iframe page";
+            stubNativePrint(contentWindow);
+            const seenByOnAfterPrint: { owner?: string; content?: string; iframeMounted?: boolean } = {};
+            const onAfterPrint = vi.fn(() => {
+                seenByOnAfterPrint.owner = document.title;
+                seenByOnAfterPrint.content = iframe.contentDocument?.title;
+                seenByOnAfterPrint.iframeMounted = document.getElementById(DEFAULT_PRINT_WINDOW_ID) === iframe;
+            });
+
+            startPrint(iframe, { documentTitle: "Invoice 42", onAfterPrint, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(seenByOnAfterPrint).toEqual({ owner: "Host page", content: "Iframe page", iframeMounted: true });
+            expect(document.getElementById(DEFAULT_PRINT_WINDOW_ID)).toBeNull();
+        });
+
+        it("does not touch titles on mobile when documentTitle is unset", async () => {
+            setUserAgent(MOBILE_USER_AGENTS[0]);
+            const { iframe, contentWindow } = mountPrintIframe();
+            document.title = "Host page";
+            const ownerTitleSetter = vi.spyOn(iframe.ownerDocument, "title", "set");
+            stubNativePrint(contentWindow);
+
+            startPrint(iframe, { printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(ownerTitleSetter).not.toHaveBeenCalled();
+            expect(document.title).toBe("Host page");
+        });
+
         it("does not apply the mobile deferral to a custom print", async () => {
             setUserAgent(MOBILE_USER_AGENTS[0]);
             const { iframe } = mountPrintIframe();
