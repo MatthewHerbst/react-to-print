@@ -50,6 +50,13 @@ export interface UseReactToPrintOptions {
      */
     pageStyle?: string;
     /**
+     * The delay, in milliseconds, between the print content being ready and the print dialog being
+     * triggered. Some browsers, notably Safari, do not behave well without a short delay here.
+     * Increase this if printing is unreliable on slower devices or with heavier content; set it
+     * lower if the default delay feels sluggish. Defaults to `500`
+     */
+    printDelay?: number;
+    /**
      * Preserve the print iframe after printing. This can be useful for debugging by inspecting the
      * print iframe
      */
@@ -64,8 +71,21 @@ export interface UseReactToPrintOptions {
      */
     printIframeProps?: {
         allow?: IframeHTMLAttributes<HTMLIFrameElement>["allow"],
+        /**
+         * The height of the print iframe. Accepts any valid value for the iframe `height` attribute
+         * (e.g. a pixel count like `"600"`). Defaults to the document's client height. Some content,
+         * particularly responsive layouts, may render differently depending on the iframe size
+         */
+        height?: IframeHTMLAttributes<HTMLIFrameElement>["height"],
         referrerPolicy?: IframeHTMLAttributes<HTMLIFrameElement>["referrerPolicy"],
         sandbox?: IframeHTMLAttributes<HTMLIFrameElement>["sandbox"],
+        /**
+         * The width of the print iframe. Accepts any valid value for the iframe `width` attribute
+         * (e.g. a pixel count like `"800"`). Defaults to the document's client width. Some content,
+         * particularly responsive layouts, may render differently depending on the iframe size
+         */
+        width?: IframeHTMLAttributes<HTMLIFrameElement>["width"],
+
     };
     /** When passed, prevents `console` logging of errors */
     suppressErrors?: boolean;

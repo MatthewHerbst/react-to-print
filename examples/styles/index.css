@@ -32,6 +32,17 @@
   font-feature-settings: "ss01" on;
 }
 
+/* Defined only with the FontFace API (see fonts.ts), never with @font-face */
+.fontLoadedByScript {
+  font-family: "InterLoadedByScript";
+  font-weight: 100;
+}
+
+/* Applies only when printing with `bodyClass: "print-body ..."` (see the Custom Options example) */
+.print-body .relativeCSS {
+  border-style: dashed;
+}
+
 .internalCustomFontInterThin {
   font-family: "Inter";
   font-weight: 100;

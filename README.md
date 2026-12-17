@@ -51,7 +51,8 @@ It is also possible to lazy set the ref if your content being printed is dynamic
 | **`pageStyle`** | `string` | `react-to-print` sets some basic styles to help improve page printing, notably, removing the header and footer that most browsers add. Use this to override these styles and provide your own |
 | **`preserveAfterPrint`** | `boolean` | Preserve the print iframe after printing. This can be useful for debugging by inspecting the print iframe |
 | **`print`** | `(iframe: HTMLIFrameElement) => Promise<void>` | If passed, this function will be used instead of `window.print` to print the content. Use this to print in non-browser environments such as Electron |
-| **`printIframeProps`** | `{ allow?: string, referrerPolicy?: HTMLAttributeReferrerPolicy, sandbox?: string }` | Allows setting certain properties of the print iframe, primarily for privacy and security policies |
+| **`printDelay`** | `number` | The delay, in milliseconds, between the print content being ready and the print dialog being triggered. Some browsers, notably Safari, do not behave well without a short delay here. Defaults to `500` |
+| **`printIframeProps`** | `{ allow?: string, referrerPolicy?: HTMLAttributeReferrerPolicy, sandbox?: string, width?: string \| number, height?: string \| number }` | Allows setting certain properties of the print iframe, primarily for privacy and security policies. `width`/`height` set the iframe's size (defaulting to the document's client size); some content, particularly responsive layouts, may render differently depending on the iframe size |
 | **`suppressErrors`** | `boolean` | When passed, prevents `console` logging of errors |
 
 ## Compatibility
@@ -142,7 +143,7 @@ Not directly. We aren't able to print a PDF as we lose control once the print pr
 ```tsx
 const handlePrint = useReactToPrint({
   ...,
-  print: async (printIframe: HTMLIframeElement) => {
+  print: async (printIframe: HTMLIFrameElement) => {
     // Do whatever you want here, including asynchronous work
     await generateAndSavePDF(printIframe);
   },
@@ -170,7 +171,7 @@ class ComponentToPrint extends Component {
   }
 }
 
-function App {
+function App() {
   const contentRef = useRef(null);
   const handlePrint = useReactToPrint({ contentRef });
 
@@ -256,7 +257,7 @@ There is a fully-working example of how to use `react-to-print` with Electron av
 
 ### `link` elements not displaying styles properly
 
-Some frameworks such as Ruby on Rails will set `media="screen"` on `<link>` elements that don't have `screen` set. This can cause styles to appear incorrectly when printing. To fix, explicitly set `media="screen"` on your `<link>` elements. For `<link>` elements meant to apply only when printing, set `media="print"`.
+Stylesheets linked with `media="screen"` apply only to screens, so their styles will not apply when printing. If a stylesheet should apply both on screen and when printing, explicitly set `media="all"` on its `<link>` element. For stylesheets meant to apply only when printing, set `media="print"`. Check the rendered `<link>` elements if your framework sets the `media` attribute automatically.
 
 ## Helpful Style Tips
 
@@ -341,6 +342,51 @@ Another thing to try, especially if you are seeing this issue on mobile browsers
 
 We often ([#327](https://github.com/MatthewHerbst/react-to-print/issues/327), [#343](https://github.com/MatthewHerbst/react-to-print/issues/343), [#382](https://github.com/MatthewHerbst/react-to-print/issues/382)) see issues reported where the developer is using Bootstrap or a similar grid system, and everything works great until the user goes to print and suddenly it seems the styles are off. We've found that often the issue is the grid library uses the smallest sized columns during printing, such as the `xs` size on Bootstrap's grid, a size developers often don't plan for. The simplest solution is to ensure your grid will adapt to this size appropriately, though this may not be acceptable since you may want the large view to print rather than the smaller view. Another solution is to [override the grid column definition](https://stackoverflow.com/questions/22199429/bootstrap-grid-for-printing/28152320). Some newer versions of libraries have specific tools for dealing with printing, for example, [Bootstrap 4's Display property](https://getbootstrap.com/docs/4.3/utilities/display/).
 
+### Dark mode prints in light/dark unexpectedly ([#816](https://github.com/MatthewHerbst/react-to-print/issues/816))
+
+The print iframe is a fresh document, so it picks up the user's/system `prefers-color-scheme` rather than whatever theme your app had applied at print time. If your styles are driven by `@media (prefers-color-scheme: dark)`, the print output reflects the *system* preference, which may not match what was on screen.
+
+`react-to-print` does enable printing of background colors by default (via `print-color-adjust: exact`), but it cannot know which theme you intended to print. To force a specific theme in the print output, target `@media print` explicitly and set your colors there rather than relying on `prefers-color-scheme`:
+
+```css
+@media print {
+  .my-content {
+    background: #fff;
+    color: #000;
+  }
+}
+```
+
+If you instead want the dark theme to print, set the dark colors inside `@media print` and remember background colors only print when `print-color-adjust: exact` is set (which `react-to-print` applies by default unless you override `pageStyle`).
+
+### Tailwind CSS styles not applied ([#784](https://github.com/MatthewHerbst/react-to-print/issues/784))
+
+Tailwind works with `react-to-print`, but two things commonly trip people up:
+
+- **Global styles must be reachable.** `react-to-print` copies `<style>` and `<link rel="stylesheet">` tags from the main document's `<head>`. Ensure your Tailwind stylesheet is loaded there and that you have *not* set `ignoreGlobalStyles: true`.
+- **Print-only utilities use the `print:` variant.** Tailwind ships a [`print` variant](https://tailwindcss.com/docs/hover-focus-and-other-states#print-styles) for print-specific styling, e.g. `class="hidden print:block"`. Use it the same way you would `@media print`.
+
+If only *some* styles are missing, confirm they target the printed nodes directly — see the note under [Common Pitfalls](#common-pitfalls) about styles on unprinted parent elements not being applied.
+
+### Content cut off / not wrapping to the next page ([#819](https://github.com/MatthewHerbst/react-to-print/issues/819))
+
+If text or other content at the bottom of a page is cut off rather than flowing onto the next page, the usual culprit is a containing style that prevents the browser from paginating. Common offenders:
+
+- `overflow: hidden`/`overflow: scroll` on a container — clips content instead of breaking it across pages. Use `overflow: visible` for print.
+- A fixed `height` (e.g. `height: 100vh`) on `html`/`body` or a wrapper — constrains content to a single page. Prefer `height: auto`/`initial` for print.
+- `position: absolute` or `display: flex` on wrappers can interfere with pagination; try `display: block` for print.
+
+```css
+@media print {
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
+```
+
+See also the [Page Breaks](#page-breaks) section below for controlling where content breaks.
+
 ### Page Breaks
 
 What to know:
@@ -420,7 +466,7 @@ If you need to print the content of a scrolling container, you may encounter the
 To solve these problems, you need to modify the properties of the scrolling container when printing. You can pass a function to the `print` property, which will be called when printing. In this function, you can use the DOM API to query the scrolling container that needs to be modified, and then modify its properties to **control the scroll position**.
 
 ```javascript
-const customToPrint = (printWindow) => {
+const customToPrint = async (printWindow) => {
   const printContent = printWindow.contentDocument || printWindow.contentWindow?.document;
   const printedScrollContainer = printContent.querySelector('.scroll-container');
 
@@ -464,11 +510,21 @@ Set the container to `overflow: visible; height: fit-content` when printing, can
 
 ## Running locally
 
-*NOTE*: The library is built and tested locally using Node ^20.
+*NOTE*: The library is built and tested using Node 24 (see `.nvmrc`). The test tooling requires Node 22.22+ or 24.15+.
 
 - Clone the repo
 - `npm ci`
 - `npm start`
+
+### Testing
+
+- `npm test` — run the unit/integration tests (Vitest + jsdom)
+- `npm run test:watch` — run the unit tests in watch mode
+- `npm run test:e2e` — run the real-browser tests (Playwright). The first run requires the browser binaries: `npx playwright install chromium`
+- `npm run typecheck` — type-check the library, tests, examples, and e2e suite
+- `npm run check:dist` — after `npm run build`, check the built package the way consumers see it (exports, external React, types, published files)
+
+Unit tests live alongside the source as `*.test.ts(x)` files and cover the utilities and the hook's wiring. The Playwright tests under `e2e/` run in a real browser, which jsdom cannot fully emulate. They drive every tab of the examples app (`npm start`) and assert on exactly what the print iframe contains when `print()` is called: styles matching the page, canvas paint, form state, fonts, images, shadow roots, and titles. External network requests are stubbed so the tests never depend on third-party sites. When adding an option or fixing a bug, consider adding an example for it in `examples/` along with a test in `e2e/examples/`.
 
 ## Related Packages
 

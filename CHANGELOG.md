@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- FIX [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): Defer restoring the document title on mobile browsers until after the print dialog has opened, so `documentTitle` is respected on Android ([791](https://github.com/MatthewHerbst/react-to-print/issues/791))
+- FIX [851](https://github.com/MatthewHerbst/react-to-print/pull/851): Respect `documentTitle` on mobile browsers. Their print dialogs read the title after `print()` returns, so the original title is now restored once the dialog has opened (together with `onAfterPrint`) instead of immediately ([791](https://github.com/MatthewHerbst/react-to-print/issues/791))
+- CHORE [852](https://github.com/MatthewHerbst/react-to-print/pull/852): Add a test suite — Vitest + jsdom unit/integration tests for the utilities and hook, Playwright real-browser tests that print every example and inspect the print iframe, and a GitHub Actions CI workflow running lint, typecheck, build, and tests. The examples app gains tabs for `adoptedStyleSheets`, `bodyClass`/`pageStyle`/`printIframeProps`/`printDelay`/`preserveAfterPrint`, `ignoreGlobalStyles`, and `onPrintError`. Also upgrades the build tooling to Vite 8 and `@vitejs/plugin-react` 6; the published bundle's exports and type declarations are unchanged
+- FEAT [850](https://github.com/MatthewHerbst/react-to-print/pull/850): Add `printDelay` option to configure the delay before the print dialog is triggered (previously hardcoded to 500ms) ([792](https://github.com/MatthewHerbst/react-to-print/issues/792))
+- FIX [849](https://github.com/MatthewHerbst/react-to-print/pull/849): Copy constructable stylesheets (`adoptedStyleSheets`) from the document, and from shadow roots when `copyShadowRoots` is enabled, into the print output. Previously styles applied this way (common with web component frameworks such as Lit) were missing ([770](https://github.com/MatthewHerbst/react-to-print/issues/770))
+- FEAT [845](https://github.com/MatthewHerbst/react-to-print/pull/845): Allow specifying the print iframe's `width` and `height` via `printIframeProps` ([826](https://github.com/MatthewHerbst/react-to-print/issues/826))
+- CHORE [844](https://github.com/MatthewHerbst/react-to-print/pull/844): Minify the build with terser, shrinking the ESM (`.mjs`) bundle ~28% raw / ~18% gzipped. Also, scope the `lint-staged` glob to `src/`, fixing a pre-commit crash when staging root config files
+- DOCS [843](https://github.com/MatthewHerbst/react-to-print/pull/843): Add README guidance on dark mode ([816](https://github.com/MatthewHerbst/react-to-print/issues/816)), Tailwind CSS ([784](https://github.com/MatthewHerbst/react-to-print/issues/784)), and content not wrapping to the next page ([819](https://github.com/MatthewHerbst/react-to-print/issues/819))
 
 ## 3.3.0 (February 22nd, 2026)
 
