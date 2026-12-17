@@ -73,7 +73,15 @@ declare global {
         __topLevelPrintCalls?: number;
         __printIframeLoadedAt?: number;
         __imagesReleasedAt?: number;
+        __titleChanges?: TitleChange[];
     }
+}
+
+/** A change to the top document's title */
+export interface TitleChange {
+    title: string;
+    /** `performance.now()` when the change was observed */
+    at: number;
 }
 
 /** A comment from the library's default page style, used to tell it apart from a custom one */
@@ -156,13 +164,22 @@ export async function installPrintCapture(
         if (window === window.top) {
             window.__printSnapshots = [];
             window.__topLevelPrintCalls = 0;
+            window.__titleChanges = [];
             window.print = () => {
                 window.__topLevelPrintCalls = (window.__topLevelPrintCalls ?? 0) + 1;
             };
 
-            // Record when each print iframe loads, so delays can be measured from that point
             new MutationObserver((mutations) => {
+                const at = performance.now();
                 for (const mutation of mutations) {
+                    // Setting `document.title` replaces the <title>'s text node. Each added node keeps
+                    // its own text, so a title set and restored in the same task is logged twice.
+                    if (mutation.target instanceof HTMLTitleElement) {
+                        mutation.addedNodes.forEach((node) => {
+                            window.__titleChanges!.push({ title: node.textContent ?? "", at });
+                        });
+                    }
+                    // Record when each print iframe loads, so delays can be measured from that point
                     mutation.addedNodes.forEach((node) => {
                         if (node instanceof HTMLIFrameElement && node.id === "printWindow") {
                             node.addEventListener("load", () => {
@@ -291,6 +308,11 @@ export async function waitForPrints(page: Page, count: number): Promise<PrintSna
 
 export function printCount(page: Page): Promise<number> {
     return page.evaluate(() => window.__printSnapshots?.length ?? 0);
+}
+
+/** Every change to the top document's title since the page loaded, oldest first */
+export function titleChanges(page: Page): Promise<TitleChange[]> {
+    return page.evaluate(() => window.__titleChanges ?? []);
 }
 
 export function topLevelPrintCalls(page: Page): Promise<number> {

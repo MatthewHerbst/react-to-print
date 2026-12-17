@@ -3,6 +3,9 @@ import { removePrintIframe } from "./removePrintIframe";
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
 import { getErrorFromUnknown } from "./getErrorMessage";
 
+/** How long mobile browsers are given to open the print dialog after `print()` returns */
+const MOBILE_PRINT_DIALOG_DELAY_MS = 500;
+
 /**
  * Starts the main printing process. This includes determining if we are running the default
  * printing process or using a custom `print` function, handling updating the print windows's title
@@ -44,6 +47,8 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                         }
                     });
             } else {
+                let restoreTitles: (() => void) | undefined;
+
                 // Some browsers do not have a `.print` available, even though they should
                 // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
                 if (printWindow.contentWindow.print) {
@@ -66,30 +71,17 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                         if (printWindow.contentDocument) {
                             printWindow.contentDocument.title = resolvedTitle;
                         }
-                    }
 
-                    printWindow.contentWindow.print();
-
-                    // Restore the page's original title information.
-                    // NOTE: on mobile browsers the print dialog reads the document title
-                    // asynchronously, after `print()` returns. Restoring the title synchronously
-                    // reverts it before the dialog captures it, so the `documentTitle` is ignored.
-                    // Defer the restore on mobile until after the dialog has had time to open. See #791.
-                    function restoreTitle() {
-                        if (resolvedTitle) {
+                        restoreTitles = () => {
                             printWindow.ownerDocument.title = tempOwnerDocumentTitle;
 
                             if (printWindow.contentDocument) {
                                 printWindow.contentDocument.title = tempContentDocumentTitle;
                             }
-                        }
+                        };
                     }
 
-                    if (isMobileBrowser()) {
-                        setTimeout(restoreTitle, 500);
-                    } else {
-                        restoreTitle();
-                    }
+                    printWindow.contentWindow.print();
                 } else {
                     // Some browsers, such as Firefox Android, do not support printing at all
                     // https://developer.mozilla.org/en-US/docs/Web/API/Window/print
@@ -99,18 +91,25 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                     });
                 }
 
+                // Restore the page's original titles, then run `onAfterPrint`, so it sees the
+                // page as it was before printing
+                function finishPrint() {
+                    restoreTitles?.();
+                    handleAfterPrint();
+                }
+
                 /**
-                 * This workaround is implemented to prevent a bug on mobile browsers where `handleAfterPrint` 
-                 * is called immediately, even before the print dialog opens. This issue is described in #187.
+                 * On mobile browsers `print()` returns before the print dialog opens, and the dialog
+                 * reads the document title asynchronously. Finishing immediately would call
+                 * `onAfterPrint` before the dialog opens (#187), and restore the title before the
+                 * dialog reads it, so `documentTitle` would be ignored (#791). Wait for the dialog.
                  *
-                 * On mobile devices, a delay is introduced using `setTimeout` to ensure the dialog has time to open.
-                 * 
                  * @see [Stack Overflow Reference](https://stackoverflow.com/q/77215077/4899926)
                  */
                 if (isMobileBrowser()) {
-                    setTimeout(handleAfterPrint, 500)
+                    setTimeout(finishPrint, MOBILE_PRINT_DIALOG_DELAY_MS);
                 } else {
-                    handleAfterPrint()
+                    finishPrint();
                 }
             }
         } else {

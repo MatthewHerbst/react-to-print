@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 
 import {
     collectConsole,
     DEFAULT_PAGE_STYLE_MARKER,
     installPrintCapture,
     printCount,
+    titleChanges,
     topLevelPrintCalls,
     waitForPrints,
     type ComputedStyleSubset,
@@ -77,6 +78,19 @@ async function liveStyles(page: Page, selectors: string[]): Promise<Record<strin
 
 function logged(text: string) {
     return consoleOutput.messages.some((message) => message.text.includes(text));
+}
+
+/**
+ * Milliseconds from the print iframe's `print()` call until the page title was set back to the
+ * original, after the library had set it to the printed title
+ */
+async function msUntilTitleRestored(page: Page, snapshot: PrintSnapshot) {
+    const changes = await titleChanges(page);
+    const applied = changes.findIndex((change) => change.title === snapshot.ownerTitle);
+    expect(applied, "the printed title should have been applied").toBeGreaterThanOrEqual(0);
+    const restored = changes.slice(applied + 1).find((change) => change.title === ORIGINAL_TITLE);
+    expect(restored, "the original title should have been restored").toBeDefined();
+    return restored!.at - snapshot.printedAt;
 }
 
 function hasDefaultPageStyle(snapshot: PrintSnapshot) {
@@ -315,6 +329,30 @@ test.describe("Dynamic Document Title", () => {
         expect(snapshot.ownerTitle).toMatch(/^PrintedDocument_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/);
         expect(snapshot.frameTitle).toBe(snapshot.ownerTitle);
         await expect(page).toHaveTitle(ORIGINAL_TITLE);
+
+        // Desktop print dialogs read the title synchronously, so it is restored straight away
+        expect(await msUntilTitleRestored(page, snapshot)).toBeLessThan(100);
+    });
+});
+
+test.describe("On a mobile browser", () => {
+    // The library detects mobile browsers by user agent alone
+    test.use({ userAgent: devices["Pixel 7"].userAgent });
+
+    test("keeps documentTitle applied while the print dialog opens, then restores it", async ({ page }) => {
+        const panel = await openTab(page, "Basic Class Component");
+        await capture.clickPrint(panel.getByRole("button", { name: "Print" }));
+
+        const [snapshot] = await waitForPrints(page, 1);
+        expect(snapshot.ownerTitle).toBe("AwesomeFileName");
+        expect(snapshot.frameTitle).toBe("AwesomeFileName");
+
+        // Mobile print dialogs read the title after print() returns (#791), so the library waits
+        // before restoring it, and only then calls onAfterPrint and removes the iframe
+        await expect(page).toHaveTitle(ORIGINAL_TITLE);
+        expect(await msUntilTitleRestored(page, snapshot)).toBeGreaterThanOrEqual(490);
+        await expect.poll(() => logged("`onAfterPrint` called")).toBe(true);
+        await expect(page.locator("#printWindow")).toHaveCount(0);
     });
 });
 
