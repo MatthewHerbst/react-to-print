@@ -298,10 +298,17 @@ export async function installPrintCapture(
     };
 }
 
-/** Waits until the library has called the print iframe's `print()` `count` times */
-export async function waitForPrints(page: Page, count: number): Promise<PrintSnapshot[]> {
+/**
+ * Waits until the library has called the print iframe's `print()` `count` times. Pass a shorter
+ * `timeout` and a `message` when printing should be quick, so a hang fails fast and says why.
+ */
+export async function waitForPrints(
+    page: Page,
+    count: number,
+    { timeout = 15_000, message }: { timeout?: number; message?: string } = {},
+): Promise<PrintSnapshot[]> {
     await expect
-        .poll(() => page.evaluate(() => window.__printSnapshots?.length ?? 0), { timeout: 15_000 })
+        .poll(() => page.evaluate(() => window.__printSnapshots?.length ?? 0), { timeout, message })
         .toBe(count);
     return page.evaluate(() => window.__printSnapshots!);
 }

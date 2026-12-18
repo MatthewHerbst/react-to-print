@@ -647,55 +647,113 @@ describe("handlePrintWindowOnLoad", () => {
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
-        it("adds each font to the iframe's FontFaceSet and waits for them to settle when supported", async () => {
+        describe("with the FontFace API", () => {
             interface Deferred { resolve: () => void; reject: (error: Error) => void }
-            const created: { args: unknown[]; deferred: Deferred; face: object }[] = [];
+            interface CreatedFont { args: unknown[]; deferred: Deferred; face: FakeFontFace }
+            let created: CreatedFont[];
+
+            /**
+             * Models the CSS Font Loading spec: a FontFace that nothing on the page uses stays
+             * "unloaded", and `loaded` never settles, until `load()` is called. `load()` returns
+             * the same promise as `loaded`. Tests settle a started load via `deferred`.
+             */
             class FakeFontFace {
+                status = "unloaded";
                 loaded: Promise<void>;
+                load: () => Promise<void>;
                 constructor(...args: unknown[]) {
-                    let deferred!: Deferred;
+                    let settle!: Deferred;
                     this.loaded = new Promise<void>((resolve, reject) => {
-                        deferred = { resolve, reject };
+                        settle = { resolve, reject };
                     });
+                    this.load = vi.fn(() => {
+                        this.status = "loading";
+                        return this.loaded;
+                    });
+                    // Settling is ignored until loading has started, as no element uses the font
+                    const deferred: Deferred = {
+                        resolve: () => {
+                            if (this.status === "loading") {
+                                settle.resolve();
+                            }
+                        },
+                        reject: (error) => {
+                            if (this.status === "loading") {
+                                settle.reject(error);
+                            }
+                        },
+                    };
                     created.push({ args, deferred, face: this });
                 }
             }
-            vi.stubGlobal("FontFace", FakeFontFace);
 
-            const content = makeContent("<p>hi</p>");
-            const iframe = mountIframe();
-            const add = vi.fn();
-            Object.defineProperty(iframe.contentDocument!, "fonts", { value: { add }, configurable: true });
-            Object.defineProperty(iframe.contentWindow!, "FontFace", { value: FakeFontFace, configurable: true });
-            const fonts = [
-                { family: "A", source: "url(a.woff2)", weight: "700", style: "italic" },
-                { family: "B", source: "url(b.woff2)" },
-            ];
-            const options = { fonts };
+            let add: ReturnType<typeof vi.fn>;
 
-            handlePrintWindowOnLoad(iframe, makeData(content, options), options);
+            /** Runs the handler against an iframe that supports the FontFace API */
+            function runWithFonts(fonts: NonNullable<UseReactToPrintOptions["fonts"]>) {
+                const content = makeContent("<p>hi</p>");
+                const iframe = mountIframe();
+                add = vi.fn();
+                Object.defineProperty(iframe.contentDocument!, "fonts", { value: { add }, configurable: true });
+                Object.defineProperty(iframe.contentWindow!, "FontFace", { value: FakeFontFace, configurable: true });
+                const options = { fonts };
+                handlePrintWindowOnLoad(iframe, makeData(content, options), options);
+                return { iframe, options };
+            }
 
-            expect(created.map((c) => c.args)).toEqual([
-                ["A", "url(a.woff2)", { weight: "700", style: "italic" }],
-                ["B", "url(b.woff2)", { weight: undefined, style: undefined }],
-            ]);
-            expect(add.mock.calls.map((call) => call[0] as unknown)).toEqual(created.map((c) => c.face));
-            expect(startPrintMock).not.toHaveBeenCalled();
+            beforeEach(() => {
+                created = [];
+                vi.stubGlobal("FontFace", FakeFontFace);
+            });
 
-            created[0].deferred.resolve();
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(startPrintMock).not.toHaveBeenCalled();
+            it("explicitly starts loading each font, so fonts the content does not use still print", async () => {
+                // The content ("<p>hi</p>") uses neither font
+                const { iframe, options } = runWithFonts([
+                    { family: "Unused", source: "url(unused.woff2)" },
+                    { family: "AlsoUnused", source: "url(also-unused.woff2)" },
+                ]);
 
-            created[1].deferred.reject(new Error("bad font"));
-            await vi.waitFor(() => {
+                created.forEach((c) => {
+                    expect(c.face.load).toHaveBeenCalledOnce();
+                    c.deferred.resolve();
+                });
+                await vi.waitFor(() => {
+                    expect(startPrintMock).toHaveBeenCalledExactlyOnceWith(iframe, options);
+                });
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
+
+            it("adds each font to the iframe's FontFaceSet and waits for them to settle", async () => {
+                runWithFonts([
+                    { family: "A", source: "url(a.woff2)", weight: "700", style: "italic" },
+                    { family: "B", source: "url(b.woff2)" },
+                ]);
+
+                expect(created.map((c) => c.args)).toEqual([
+                    ["A", "url(a.woff2)", { weight: "700", style: "italic" }],
+                    ["B", "url(b.woff2)", { weight: undefined, style: undefined }],
+                ]);
+                expect(add.mock.calls.map((call) => call[0] as unknown)).toEqual(created.map((c) => c.face));
+                expect(startPrintMock).not.toHaveBeenCalled();
+
+                created[0].deferred.resolve();
+                await Promise.resolve();
+                await Promise.resolve();
+                expect(startPrintMock).not.toHaveBeenCalled();
+
+                // A failed font is logged, counted once, and does not block printing
+                created[1].deferred.reject(new Error("bad font"));
+                await vi.waitFor(() => {
+                    expect(startPrintMock).toHaveBeenCalledOnce();
+                });
+                expect(errorSpy).toHaveBeenCalledOnce();
+                const messages = errorSpy.mock.calls[0][0] as unknown[];
+                expect(messages).toContain("Failed loading the font:");
+                expect(messages).toContain(created[1].face);
+                expect((messages[messages.length - 1] as Error).message).toBe("bad font");
+                await Promise.resolve();
                 expect(startPrintMock).toHaveBeenCalledOnce();
             });
-            expect(errorSpy).toHaveBeenCalledOnce();
-            const messages = errorSpy.mock.calls[0][0] as unknown[];
-            expect(messages).toContain("Failed loading the font:");
-            expect(messages).toContain(created[1].face);
-            expect((messages[messages.length - 1] as Error).message).toBe("bad font");
         });
     });
 
