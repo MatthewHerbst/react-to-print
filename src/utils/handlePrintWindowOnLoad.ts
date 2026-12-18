@@ -157,7 +157,9 @@ export function handlePrintWindowOnLoad(
         domDoc.head.appendChild(styleEl);
 
         if (bodyClass) {
-            domDoc.body.classList.add(...bodyClass.split(" "));
+            // Split on any whitespace and drop empty tokens: `classList.add("")` throws, which would
+            // abort printing
+            domDoc.body.classList.add(...bodyClass.split(/\s+/).filter(Boolean));
         }
 
         // Copy canvases

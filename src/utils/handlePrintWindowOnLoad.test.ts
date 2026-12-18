@@ -225,6 +225,27 @@ describe("handlePrintWindowOnLoad", () => {
             const { domDoc } = run("<p>hi</p>");
             expect(domDoc.body.classList).toHaveLength(0);
         });
+
+        it.each([
+            ["repeated spaces", "a  b"],
+            ["a trailing space", "a b "],
+            ["a leading space", " a b"],
+            ["tabs and newlines", "a\tb\n"],
+            ["mixed whitespace", "  a \t\n b  "],
+        ])("tolerates %s, adding each class and still printing", (_label, bodyClass) => {
+            const { domDoc, iframe } = run("<p>hi</p>", { bodyClass });
+            expect(Array.from(domDoc.body.classList)).toEqual(["a", "b"]);
+            expect(startPrintMock).toHaveBeenCalledExactlyOnceWith(iframe, { bodyClass });
+        });
+
+        it.each([
+            ["empty", ""],
+            ["all whitespace", " \t\n "],
+        ])("adds no classes and still prints when bodyClass is %s", (_label, bodyClass) => {
+            const { domDoc, iframe } = run("<p>hi</p>", { bodyClass });
+            expect(domDoc.body.classList).toHaveLength(0);
+            expect(startPrintMock).toHaveBeenCalledExactlyOnceWith(iframe, { bodyClass });
+        });
     });
 
     describe("global <style> tags", () => {
