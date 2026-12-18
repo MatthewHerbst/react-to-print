@@ -20,7 +20,11 @@ export interface UseReactToPrintOptions {
     documentTitle?: string | (() => string);
     /** A list of fonts to load into the printing iframe. This is useful if you are using custom fonts */
     fonts?: Font[];
-    /** Ignore all `<style>` and `<link type="stylesheet" />` tags from `<head>` */
+    /**
+     * Ignore all `<style>` and `<link type="stylesheet" />` tags from `<head>`, and the
+     * constructable stylesheets in `document.adoptedStyleSheets`. Stylesheets adopted by shadow
+     * roots are still copied when `copyShadowRoots` is set
+     */
     ignoreGlobalStyles?: boolean;
     /**
      * Set the [`nonce`](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/nonce)

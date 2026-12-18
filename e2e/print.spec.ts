@@ -64,6 +64,20 @@ test("copies document and shadow root adoptedStyleSheets into the print iframe",
     expect(snapshot.shadowContentStyles).toEqual([expect.objectContaining({ color: "rgb(70, 80, 90)" })]);
 });
 
+test("with ignoreGlobalStyles, skips document adoptedStyleSheets but not shadow root ones", async ({ page }) => {
+    await page.goto("/?ignoreGlobalStyles");
+    await expect(page.locator(".shadow-content")).toBeAttached();
+    await capture.clickPrint(page.locator("#print-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    // Global <style>s and `document.adoptedStyleSheets` are not copied
+    expect(snapshot.styles["#printable"]?.color).toBe("rgb(0, 0, 0)");
+    expect(snapshot.styles["#adopted-document"]?.color).toBe("rgb(0, 0, 0)");
+    // Shadow roots' adopted sheets are component-scoped, so `copyShadowRoots` still rebuilds them
+    expect(snapshot.shadowRootTexts).toEqual(["Shadow content"]);
+    expect(snapshot.shadowContentStyles).toEqual([expect.objectContaining({ color: "rgb(70, 80, 90)" })]);
+});
+
 test("calls print() once, then onAfterPrint, then removes the iframe", async ({ page }) => {
     await capture.clickPrint(page.locator("#print-button"));
 
@@ -76,6 +90,14 @@ test("calls print() once, then onAfterPrint, then removes the iframe", async ({ 
     await expect(page.locator("#printWindow")).toHaveCount(0);
     // Exactly one print, even under StrictMode (none can follow once the iframe is gone)
     expect(await printCount(page)).toBe(1);
+});
+
+test("applies a bodyClass containing irregular whitespace and still prints", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-body-class-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    expect(snapshot.bodyClasses).toEqual(["print-body", "print-fixture", "is-printing"]);
+    expect(snapshot.bodyText).toContain("Printable heading");
 });
 
 test("applies the documentTitle during printing and restores it afterwards", async ({ page }) => {

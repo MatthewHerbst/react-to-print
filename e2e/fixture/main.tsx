@@ -37,6 +37,8 @@ function App() {
     const handlePrint = useReactToPrint({
         contentRef,
         copyShadowRoots: true,
+        // `/?ignoreGlobalStyles` prints without the page's global styles
+        ignoreGlobalStyles: new URLSearchParams(window.location.search).has("ignoreGlobalStyles"),
         documentTitle: "e2e-document-title",
         onAfterPrint: () => {
             // Lets tests check that onAfterPrint ran after print()
@@ -55,6 +57,12 @@ function App() {
         contentRef,
         fonts: [{ family: "E2E Missing Font", source: "url(https://fonts.e2e.test/missing.woff2)" }],
     });
+    // Same content, but with a `bodyClass` full of irregular whitespace (as can come from
+    // template-literal or conditionally-joined class strings)
+    const handlePrintWithBodyClass = useReactToPrint({
+        contentRef,
+        bodyClass: "  print-body\tprint-fixture   is-printing\n",
+    });
 
     return (
         <div>
@@ -66,6 +74,9 @@ function App() {
             </button>
             <button id="print-missing-font-button" onClick={() => handlePrintMissingFont()}>
                 Print with a font that fails to load
+            </button>
+            <button id="print-body-class-button" onClick={() => handlePrintWithBodyClass()}>
+                Print with bodyClass
             </button>
             <div id="after-print-count" data-count={afterPrintCount}>
                 {afterPrintCount}
