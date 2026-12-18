@@ -45,10 +45,20 @@ function App() {
         },
     });
 
+    // Same content, but with a `bodyClass` full of irregular whitespace (as can come from
+    // template-literal or conditionally-joined class strings)
+    const handlePrintWithBodyClass = useReactToPrint({
+        contentRef,
+        bodyClass: "  print-body\tprint-fixture   is-printing\n",
+    });
+
     return (
         <div>
             <button id="print-button" onClick={() => handlePrint()}>
                 Print
+            </button>
+            <button id="print-body-class-button" onClick={() => handlePrintWithBodyClass()}>
+                Print with bodyClass
             </button>
             <div id="after-print-count" data-count={afterPrintCount}>
                 {afterPrintCount}
