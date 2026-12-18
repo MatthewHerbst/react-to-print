@@ -449,6 +449,10 @@ test.describe("Ignore Global Styles", () => {
         expect(hasDefaultPageStyle(snapshot)).toBe(true);
         expect(snapshot.styles[".column1"]?.color).not.toBe("rgb(255, 0, 0)");
         expect(snapshot.styles[".multi-rel"]?.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+        // `document.adoptedStyleSheets` are global styles too, so are not copied
+        expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBeGreaterThan(0);
+        expect(snapshot.styles[".adopted-sheet"]).not.toBeNull();
+        expect(snapshot.styles[".adopted-sheet"]?.backgroundColor).toBe("rgba(0, 0, 0, 0)");
 
         // Content is still complete
         expect(snapshot.canvasPixels).toEqual([RED_CANVAS_PIXEL]);
