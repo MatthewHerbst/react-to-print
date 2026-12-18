@@ -37,6 +37,8 @@ function App() {
     const handlePrint = useReactToPrint({
         contentRef,
         copyShadowRoots: true,
+        // `/?ignoreGlobalStyles` prints without the page's global styles
+        ignoreGlobalStyles: new URLSearchParams(window.location.search).has("ignoreGlobalStyles"),
         documentTitle: "e2e-document-title",
         onAfterPrint: () => {
             // Lets tests check that onAfterPrint ran after print()
@@ -47,6 +49,12 @@ function App() {
 
     // Prints a bare Text node, which `ContentNode` allows as content
     const handlePrintText = useReactToPrint({});
+    // Same content, but with a `bodyClass` full of irregular whitespace (as can come from
+    // template-literal or conditionally-joined class strings)
+    const handlePrintWithBodyClass = useReactToPrint({
+        contentRef,
+        bodyClass: "  print-body\tprint-fixture   is-printing\n",
+    });
 
     return (
         <div>
@@ -55,6 +63,9 @@ function App() {
             </button>
             <button id="print-text-button" onClick={() => handlePrintText(() => document.createTextNode("Printable text node"))}>
                 Print text node
+            </button>
+            <button id="print-body-class-button" onClick={() => handlePrintWithBodyClass()}>
+                Print with bodyClass
             </button>
             <div id="after-print-count" data-count={afterPrintCount}>
                 {afterPrintCount}
