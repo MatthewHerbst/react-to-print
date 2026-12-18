@@ -33,6 +33,20 @@ describe("getContentNode", () => {
         expect(warnSpy).toHaveBeenCalled();
     });
 
+    it("does not warn about the contentRef/optional-content conflict when suppressErrors is set", () => {
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const optionalNode = document.createElement("section");
+
+        const result = getContentNode({
+            contentRef: { current: document.createElement("div") },
+            optionalContent: () => optionalNode,
+            suppressErrors: true,
+        });
+
+        expect(result).toBe(optionalNode);
+        expect(warnSpy).not.toHaveBeenCalled();
+    });
+
     it("returns undefined and logs an error when neither source is provided", () => {
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const result = getContentNode({});

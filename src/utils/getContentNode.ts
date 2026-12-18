@@ -17,6 +17,7 @@ export function getContentNode({ contentRef, optionalContent, suppressErrors }: 
             logMessages({
                 level: "warning",
                 messages: ['"react-to-print" received a `contentRef` option and an optional-content param passed to its callback. The `contentRef` option will be ignored.'],
+                suppressErrors,
             });
         }
 
