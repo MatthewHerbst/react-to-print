@@ -716,6 +716,40 @@ describe("handlePrintWindowOnLoad", () => {
             expect(domDoc.adoptedStyleSheets[0].cssRules[0].cssText).toBe("p { color: green; }");
         });
 
+        it("does not copy the host document's adoptedStyleSheets when ignoreGlobalStyles is set", () => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync("p { color: green; }");
+            document.adoptedStyleSheets = [sheet];
+
+            const { domDoc } = run("<p>hi</p>", { ignoreGlobalStyles: true });
+
+            expect(domDoc.adoptedStyleSheets).toEqual([]);
+        });
+
+        it("still copies shadow roots' adoptedStyleSheets when ignoreGlobalStyles is set", () => {
+            const documentSheet = new CSSStyleSheet();
+            documentSheet.replaceSync("p { color: green; }");
+            document.adoptedStyleSheets = [documentSheet];
+
+            const content = makeContent("<div class='host'></div>");
+            const shadowRoot = content.querySelector(".host")!.attachShadow({ mode: "open" });
+            shadowRoot.innerHTML = "<b>in shadow</b>";
+            // jsdom does not implement `ShadowRoot.adoptedStyleSheets`, so use an expando (see clone.test.ts)
+            const shadowSheet = new CSSStyleSheet();
+            shadowSheet.replaceSync("b { color: purple; }");
+            Object.defineProperty(shadowRoot, "adoptedStyleSheets", { value: [shadowSheet], writable: true });
+
+            const options = { copyShadowRoots: true, ignoreGlobalStyles: true };
+            const iframe = mountIframe();
+            handlePrintWindowOnLoad(iframe, makeData(content, options), options);
+
+            const domDoc = iframe.contentDocument!;
+            expect(domDoc.adoptedStyleSheets).toEqual([]);
+            const copiedSheets = domDoc.querySelector(".host")!.shadowRoot!.adoptedStyleSheets as CSSStyleSheet[] | undefined;
+            expect(copiedSheets).toHaveLength(1);
+            expect(copiedSheets![0].cssRules[0].cssText).toBe("b { color: purple; }");
+        });
+
         it("copies shadow root content only when copyShadowRoots is set", () => {
             const content = makeContent("<div class='host'></div>");
             content.querySelector(".host")!.attachShadow({ mode: "open" }).innerHTML = "<b>in shadow</b>";

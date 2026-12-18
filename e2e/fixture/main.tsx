@@ -37,6 +37,8 @@ function App() {
     const handlePrint = useReactToPrint({
         contentRef,
         copyShadowRoots: true,
+        // `/?ignoreGlobalStyles` prints without the page's global styles
+        ignoreGlobalStyles: new URLSearchParams(window.location.search).has("ignoreGlobalStyles"),
         documentTitle: "e2e-document-title",
         onAfterPrint: () => {
             // Lets tests check that onAfterPrint ran after print()
