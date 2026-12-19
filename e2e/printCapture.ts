@@ -74,6 +74,7 @@ declare global {
         __printIframeLoadedAt?: number;
         __imagesReleasedAt?: number;
         __titleChanges?: TitleChange[];
+        __consoleErrors?: string[];
     }
 }
 
@@ -165,6 +166,15 @@ export async function installPrintCapture(
             window.__printSnapshots = [];
             window.__topLevelPrintCalls = 0;
             window.__titleChanges = [];
+
+            // The library logs arrays of messages, which a console message's text doesn't spell out
+            window.__consoleErrors = [];
+            const consoleError = console.error.bind(console);
+            console.error = (...args: unknown[]) => {
+                window.__consoleErrors!.push(args.flat().map(String).join(" "));
+                consoleError(...args);
+            };
+
             window.print = () => {
                 window.__topLevelPrintCalls = (window.__topLevelPrintCalls ?? 0) + 1;
             };
@@ -308,6 +318,11 @@ export async function waitForPrints(page: Page, count: number): Promise<PrintSna
 
 export function printCount(page: Page): Promise<number> {
     return page.evaluate(() => window.__printSnapshots?.length ?? 0);
+}
+
+/** The text of every `console.error` call on the top window, including the library's array messages */
+export function consoleErrors(page: Page): Promise<string[]> {
+    return page.evaluate(() => window.__consoleErrors ?? []);
 }
 
 /** Every change to the top document's title since the page loaded, oldest first */

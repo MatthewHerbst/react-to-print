@@ -4,11 +4,17 @@ import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
 import { generatePrintWindow } from "../utils/generatePrintWindow";
 import { logMessages } from "../utils/logMessage";
 import { UseReactToPrintHookContent } from "../types/UseReactToPrintHookContent";
-import { removePrintIframe } from "../utils/removePrintIframe";
+import { removePreviousPrintIframe } from "../utils/removePrintIframe";
 import { UseReactToPrintFn } from "../types/UseReactToPrintFn";
 import { appendPrintWindow } from "../utils/appendPrintWindow";
 import { getErrorFromUnknown } from "../utils/getErrorMessage";
 import { getPrintData } from "../utils/getPrintData";
+
+/**
+ * Counts print requests across every `useReactToPrint` instance, since they share one print
+ * iframe. Only the latest request goes on to print.
+ */
+let latestPrintRequest = 0;
 
 export function useReactToPrint({
     bodyClass,
@@ -29,10 +35,18 @@ export function useReactToPrint({
     suppressErrors,
 }: UseReactToPrintOptions): UseReactToPrintFn {
     const handlePrint = useCallback((optionalContent?: UseReactToPrintHookContent) => {
-        // Ensure we remove any pre-existing print windows before adding a new one
-        removePrintIframe(preserveAfterPrint, true);
+        const printRequest = ++latestPrintRequest;
+
+        // A new print replaces any earlier print still in progress, or kept by `preserveAfterPrint`
+        removePreviousPrintIframe();
 
         function beginPrint() {
+            // Print was called again while this request's `onBeforePrint` was running. The newer
+            // request replaces this one, so only one print happens.
+            if (printRequest !== latestPrintRequest) {
+                return;
+            }
+
             const options: UseReactToPrintOptions = {
                 bodyClass,
                 contentRef,

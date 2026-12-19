@@ -2,6 +2,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 
 import {
     collectConsole,
+    consoleErrors,
     DEFAULT_PAGE_STYLE_MARKER,
     installPrintCapture,
     printCount,
@@ -91,6 +92,11 @@ async function msUntilTitleRestored(page: Page, snapshot: PrintSnapshot) {
     const restored = changes.slice(applied + 1).find((change) => change.title === ORIGINAL_TITLE);
     expect(restored, "the original title should have been restored").toBeDefined();
     return restored!.at - snapshot.printedAt;
+}
+
+/** Errors the library logged about the print iframe itself (not about loading its resources) */
+async function printIframeErrors(page: Page) {
+    return (await consoleErrors(page)).filter((error) => error.includes("print iframe"));
 }
 
 function hasDefaultPageStyle(snapshot: PrintSnapshot) {
@@ -246,6 +252,22 @@ test.describe("Basic Class Component", () => {
         expect(snapshots[1].canvasPixels).toEqual([RED_CANVAS_PIXEL]);
         expect(snapshots[1].images.every((image) => image.complete && image.naturalWidth > 0)).toBe(true);
     });
+
+    test("prints once, without errors, when Print is clicked again before printing starts", async ({ page }) => {
+        const panel = await openTab(page, "Basic Class Component");
+        const button = panel.getByRole("button", { name: "Print" });
+
+        await capture.clickPrint(button);
+        await button.click();
+
+        const [snapshot] = await waitForPrints(page, 1);
+        await expectFaithfulPrint(page, snapshot);
+        await expect(page.locator("#printWindow")).toHaveCount(0);
+        // Long enough for the replaced print to have printed or logged, had it still been running
+        await page.waitForTimeout(1000);
+        expect(await printCount(page)).toBe(1);
+        expect(await printIframeErrors(page)).toEqual([]);
+    });
 });
 
 test.describe("Custom Print", () => {
@@ -353,6 +375,22 @@ test.describe("On a mobile browser", () => {
         expect(await msUntilTitleRestored(page, snapshot)).toBeGreaterThanOrEqual(490);
         await expect.poll(() => logged("`onAfterPrint` called")).toBe(true);
         await expect(page.locator("#printWindow")).toHaveCount(0);
+    });
+
+    test("prints again when Print is clicked while the previous print dialog is opening", async ({ page }) => {
+        const panel = await openTab(page, "Basic Class Component");
+        const button = panel.getByRole("button", { name: "Print" });
+
+        await capture.clickPrint(button);
+        // Click again as soon as the first print happens: within its mobile dialog delay, before it
+        // cleans up. (`waitForPrints` polls too slowly to land inside that window reliably.)
+        await page.waitForFunction(() => window.__printSnapshots?.length === 1, undefined, { polling: "raf" });
+        await button.click();
+
+        const snapshots = await waitForPrints(page, 2);
+        expect(snapshots[1].bodyText).toBe(snapshots[0].bodyText);
+        await expect(page.locator("#printWindow")).toHaveCount(0);
+        expect(await printIframeErrors(page)).toEqual([]);
     });
 });
 
