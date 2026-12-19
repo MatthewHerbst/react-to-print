@@ -253,7 +253,11 @@ export function handlePrintWindowOnLoad(
         // Copy select states. Without this, the first select option is printed, regardless of
         // selection state
         const selectSelector = 'select';
-        const originalSelects = (contentNode as Element).querySelectorAll(selectSelector);
+        // Content may be a `Text` node, which has no descendants to query (see `getPrintData` for
+        // why other node types are not supported)
+        const originalSelects = contentNode.nodeType === Node.ELEMENT_NODE
+            ? (contentNode as Element).querySelectorAll(selectSelector)
+            : [];
         const copiedSelects = domDoc.querySelectorAll(selectSelector);
         for (let i = 0; i < originalSelects.length; i++) {
             copiedSelects[i].value = originalSelects[i].value;

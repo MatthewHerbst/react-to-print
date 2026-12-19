@@ -111,4 +111,27 @@ describe("getPrintData", () => {
         expect(result!.clonedVideoNodes[0]).toBe(clone.querySelector("video"));
         expect(result!.originalCanvasNodes[0]).toBe(node.querySelector("canvas"));
     });
+
+    it("supports a Text node as content, with no element-only resources to collect", () => {
+        const text = document.createTextNode("just text");
+        const result = getPrintData(() => text, {});
+        expect(result).toBeDefined();
+        expect(result!.contentNode).toBe(text);
+        expect(result!.clonedContentNode).not.toBe(text);
+        expect(result!.clonedContentNode.nodeType).toBe(Node.TEXT_NODE);
+        expect(result!.clonedContentNode.textContent).toBe("just text");
+        expect(result!.clonedImgNodes).toHaveLength(0);
+        expect(result!.clonedVideoNodes).toHaveLength(0);
+        expect(result!.originalCanvasNodes).toHaveLength(0);
+        expect(result!.numResourcesToLoad).toBe(0);
+    });
+
+    it("still counts global stylesheets and fonts for Text node content", () => {
+        document.head.innerHTML = "<link rel='stylesheet' href='https://example.com/a.css'>";
+        const result = getPrintData(undefined, {
+            contentRef: { current: document.createTextNode("ref text") },
+            fonts: [{ family: "A", source: "url(a.woff2)" }],
+        });
+        expect(result!.numResourcesToLoad).toBe(2);
+    });
 });

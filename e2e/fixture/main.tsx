@@ -47,6 +47,8 @@ function App() {
         },
     });
 
+    // Prints a bare Text node, which `ContentNode` allows as content
+    const handlePrintText = useReactToPrint({});
     // Same content, but with a `bodyClass` full of irregular whitespace (as can come from
     // template-literal or conditionally-joined class strings)
     const handlePrintWithBodyClass = useReactToPrint({
@@ -58,6 +60,9 @@ function App() {
         <div>
             <button id="print-button" onClick={() => handlePrint()}>
                 Print
+            </button>
+            <button id="print-text-button" onClick={() => handlePrintText(() => document.createTextNode("Printable text node"))}>
+                Print text node
             </button>
             <button id="print-body-class-button" onClick={() => handlePrintWithBodyClass()}>
                 Print with bodyClass
