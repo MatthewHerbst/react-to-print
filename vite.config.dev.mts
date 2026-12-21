@@ -4,5 +4,5 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
-  root: resolve(__dirname, 'examples'),
+  root: resolve(import.meta.dirname, 'examples'),
 })

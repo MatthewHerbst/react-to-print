@@ -2,7 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     // Declarations must mirror src/ (dist/index.d.ts, not dist/src/index.d.ts)
-    "rootDir": "./src"
+    "rootDir": "./src",
+    // Published declarations must not reference `.ts` files
+    "allowImportingTsExtensions": false
   },
   "include": [
     "./src"
