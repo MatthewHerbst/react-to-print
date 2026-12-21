@@ -488,6 +488,7 @@ describe("useReactToPrint (additional paths)", () => {
         const beforePrintResolvers: (() => void)[] = [];
         const onBeforePrint = vi.fn(() => new Promise<void>((resolve) => { beforePrintResolvers.push(resolve); }));
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const result = setup({ print, onBeforePrint, printDelay: 0, preserveAfterPrint: true });
 
         await act(async () => {
@@ -501,6 +502,26 @@ describe("useReactToPrint (additional paths)", () => {
         expect(print).toHaveBeenCalledOnce();
         expect(getPrintIframes()).toHaveLength(1);
         expect(errorSpy).not.toHaveBeenCalled();
+        // The skipped request says why it did not print
+        expect(warnSpy).toHaveBeenCalledExactlyOnceWith([
+            expect.stringContaining("print was called again while `onBeforePrint` was still running"),
+        ]);
+    });
+
+    it("does not warn about a skipped request when suppressErrors is set", async () => {
+        const { print } = recordingPrint();
+        const onBeforePrint = vi.fn(() => Promise.resolve());
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const result = setup({ print, onBeforePrint, printDelay: 0, suppressErrors: true });
+
+        await act(async () => {
+            result.current.handlePrint();
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(print).toHaveBeenCalledOnce();
+        expect(warnSpy).not.toHaveBeenCalled();
     });
 
     it("lets separate hooks replace each other's pending prints, since they share the print iframe", async () => {

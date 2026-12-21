@@ -44,6 +44,11 @@ export function useReactToPrint({
             // Print was called again while this request's `onBeforePrint` was running. The newer
             // request replaces this one, so only one print happens.
             if (printRequest !== latestPrintRequest) {
+                logMessages({
+                    level: "warning",
+                    messages: ["Printing was skipped because print was called again while `onBeforePrint` was still running. Only the latest print request prints, so `onAfterPrint` will not be called for this one."],
+                    suppressErrors,
+                });
                 return;
             }
 
