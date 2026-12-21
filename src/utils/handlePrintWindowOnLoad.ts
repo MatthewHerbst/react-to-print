@@ -129,7 +129,10 @@ export function handlePrintWindowOnLoad(
                         {weight: font.weight, style: font.style}
                     );
                     printWindow.contentDocument!.fonts.add(fontFace);
-                    fontFace.loaded
+                    // Browsers only load a FontFace on their own once something on the page uses it, so
+                    // waiting on `fontFace.loaded` alone would never settle for an unused font and
+                    // printing would never start. `load()` starts loading and returns that same promise
+                    fontFace.load()
                         .then(() => {
                             markLoaded(fontFace);
                         })
