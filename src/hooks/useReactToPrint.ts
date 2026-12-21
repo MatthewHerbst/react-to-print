@@ -41,12 +41,14 @@ export function useReactToPrint({
         removePreviousPrintIframe();
 
         function beginPrint() {
-            // Print was called again while this request's `onBeforePrint` was running. The newer
+            // A newer print was requested, by any hook, while waiting for this request's
+            // `onBeforePrint`. Only requests with an `onBeforePrint` can get here: without one,
+            // `beginPrint` runs synchronously, before anything else can request a print. The newer
             // request replaces this one, so only one print happens.
             if (printRequest !== latestPrintRequest) {
                 logMessages({
                     level: "warning",
-                    messages: ["Printing was skipped because print was called again while `onBeforePrint` was still running. Only the latest print request prints, so `onAfterPrint` will not be called for this one."],
+                    messages: ["Printing was skipped because a newer print was requested (by this or another `useReactToPrint` hook) while waiting for this request's `onBeforePrint` to resolve. Only the latest request prints, so `onAfterPrint` will not be called for this one."],
                     suppressErrors,
                 });
                 return;

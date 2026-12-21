@@ -504,7 +504,7 @@ describe("useReactToPrint (additional paths)", () => {
         expect(errorSpy).not.toHaveBeenCalled();
         // The skipped request says why it did not print
         expect(warnSpy).toHaveBeenCalledExactlyOnceWith([
-            expect.stringContaining("print was called again while `onBeforePrint` was still running"),
+            expect.stringContaining("a newer print was requested (by this or another `useReactToPrint` hook) while waiting for this request's `onBeforePrint`"),
         ]);
     });
 
@@ -541,6 +541,30 @@ describe("useReactToPrint (additional paths)", () => {
         expect(first.print).not.toHaveBeenCalled();
         expect(second.print).toHaveBeenCalledOnce();
         expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it("skips, with a warning, a request whose onBeforePrint resolves after another hook printed", async () => {
+        const first = recordingPrint();
+        const second = recordingPrint();
+        let resolveBeforePrint!: () => void;
+        const onBeforePrint = vi.fn(() => new Promise<void>((resolve) => { resolveBeforePrint = resolve; }));
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        // Only the first hook has an onBeforePrint
+        const firstHook = setup({ print: first.print, onBeforePrint, printDelay: 0 });
+        const secondHook = setup({ print: second.print, printDelay: 0 });
+
+        await act(async () => {
+            firstHook.current.handlePrint();
+            secondHook.current.handlePrint();
+            resolveBeforePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(first.print).not.toHaveBeenCalled();
+        expect(second.print).toHaveBeenCalledOnce();
+        expect(warnSpy).toHaveBeenCalledExactlyOnceWith([
+            expect.stringContaining("by this or another `useReactToPrint` hook"),
+        ]);
     });
 
     it("mounts the print iframe synchronously when there is no onBeforePrint", () => {
