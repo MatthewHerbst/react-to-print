@@ -67,7 +67,11 @@ export function handlePrintWindowOnLoad(
     const resourcesErrored: (Element | Font | FontFace)[] = [];
 
     function markLoaded(resource: Element | Font | FontFace, errorMessages?: unknown[]) {
-        if (resourcesLoaded.includes(resource)) {
+        // A resource can fire more than one settling event (e.g. a video can fire `stalled` and
+        // then `loadeddata`). Each resource must be counted exactly once, otherwise printing would
+        // start before the remaining resources have loaded. The first event to settle a resource
+        // wins: later events, whether successes or errors, are ignored.
+        if (resourcesLoaded.includes(resource) || resourcesErrored.includes(resource)) {
             logMessages({
                 level: "debug",
                 messages: ["Tried to mark a resource that has already been handled", resource],
@@ -253,7 +257,11 @@ export function handlePrintWindowOnLoad(
         // Copy select states. Without this, the first select option is printed, regardless of
         // selection state
         const selectSelector = 'select';
-        const originalSelects = (contentNode as Element).querySelectorAll(selectSelector);
+        // Content may be a `Text` node, which has no descendants to query (see `getPrintData` for
+        // why other node types are not supported)
+        const originalSelects = contentNode.nodeType === Node.ELEMENT_NODE
+            ? (contentNode as Element).querySelectorAll(selectSelector)
+            : [];
         const copiedSelects = domDoc.querySelectorAll(selectSelector);
         for (let i = 0; i < originalSelects.length; i++) {
             copiedSelects[i].value = originalSelects[i].value;

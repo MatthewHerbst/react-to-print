@@ -264,6 +264,23 @@ describe("useReactToPrint (additional paths)", () => {
         expect(snapshots[0].bodyHTML).toBe("<section>from callback</section>");
     });
 
+    it("prints a Text node returned by the callback", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const { print, snapshots } = recordingPrint();
+        const { result } = renderHook(() => useReactToPrint({ print }));
+        const text = document.createTextNode("text node content");
+        document.body.appendChild(text);
+
+        await act(async () => {
+            result.current(() => text);
+            await vi.runAllTimersAsync();
+        });
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(snapshots).toHaveLength(1);
+        expect(snapshots[0].bodyHTML).toBe("text node content");
+    });
+
     it("prefers optional content over contentRef, and warns about it", async () => {
         const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const { print, snapshots } = recordingPrint();
