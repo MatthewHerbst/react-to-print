@@ -306,6 +306,20 @@ describe("handlePrintWindowOnLoad", () => {
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
+        it("does not warn about an unreadable sheet when suppressErrors is set", () => {
+            const style = addHeadElement("<style>p { color: blue; }</style>") as HTMLStyleElement;
+            Object.defineProperty(style.sheet!, "cssRules", {
+                get() {
+                    throw new Error("SecurityError: cannot access rules");
+                },
+            });
+
+            run("<p>hi</p>", { suppressErrors: true });
+
+            expect(warnSpy).not.toHaveBeenCalled();
+            expect(startPrintMock).toHaveBeenCalledOnce();
+        });
+
         it("copies nothing when ignoreGlobalStyles is set", () => {
             addHeadElement("<style>p { color: blue; }</style>");
             addHeadElement("<link rel='stylesheet' href='https://example.com/a.css'>");
@@ -388,6 +402,15 @@ describe("handlePrintWindowOnLoad", () => {
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
+        it("does not warn about a disabled link when suppressErrors is set", () => {
+            addHeadElement("<link rel='stylesheet' href='https://example.com/a.css' disabled>");
+
+            run("<p>hi</p>", { suppressErrors: true });
+
+            expect(warnSpy).not.toHaveBeenCalled();
+            expect(startPrintMock).toHaveBeenCalledOnce();
+        });
+
         it.each([
             ["an empty href", "<link rel='stylesheet' href=''>"],
             ["no href", "<link rel='stylesheet'>"],
@@ -399,6 +422,18 @@ describe("handlePrintWindowOnLoad", () => {
             expect(domDoc.head.querySelector("link")).toBeNull();
             expect(warnSpy).toHaveBeenCalledOnce();
             expect(firstMessage(warnSpy)).toContain("empty `href` attribute");
+            expect(startPrintMock).toHaveBeenCalledOnce();
+        });
+
+        it.each([
+            ["an empty href", "<link rel='stylesheet' href=''>"],
+            ["no href", "<link rel='stylesheet'>"],
+        ])("does not warn about a link with %s when suppressErrors is set", (_label, html) => {
+            addHeadElement(html);
+
+            run("<p>hi</p>", { suppressErrors: true });
+
+            expect(warnSpy).not.toHaveBeenCalled();
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
@@ -522,6 +557,51 @@ describe("handlePrintWindowOnLoad", () => {
             expect(errorSpy).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ["stalled then loadeddata", ["stalled", "loadeddata"]],
+            ["stalled twice", ["stalled", "stalled"]],
+            ["error then stalled", ["error", "stalled"]],
+            ["loadeddata then stalled", ["loadeddata", "stalled"]],
+        ])("counts a video only once when it fires %s, so a slow image is still waited for", (_label, events) => {
+            const { domDoc, data, iframe } = run(
+                "<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>",
+            );
+            expect(data.numResourcesToLoad).toBe(2);
+            const video = domDoc.querySelector("video")!;
+
+            events.forEach((eventType) => {
+                dispatch(video, eventType);
+            });
+            expect(startPrintMock).not.toHaveBeenCalled();
+
+            FakeImage.bySrc("https://example.com/slow.png").onload!();
+            expect(startPrintMock).toHaveBeenCalledExactlyOnceWith(iframe, {});
+        });
+
+        it("lets the first event settle a video: a stall after loadeddata is ignored, not logged as an error", () => {
+            const { domDoc } = run("<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>");
+            const video = domDoc.querySelector("video")!;
+
+            dispatch(video, "loadeddata");
+            dispatch(video, "stalled");
+
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(debugSpy).toHaveBeenCalledOnce();
+            expect(firstMessage(debugSpy)).toContain("already been handled");
+        });
+
+        it("logs a stalled video's error only once, even if it stalls again and then loads", () => {
+            const { domDoc } = run("<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>");
+            const video = domDoc.querySelector("video")!;
+
+            dispatch(video, "stalled");
+            dispatch(video, "stalled");
+            dispatch(video, "loadeddata");
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toContain("Loading video stalled, skipping");
+        });
+
         it("marks a video with no src and no poster as errored", () => {
             run("<video></video>");
 
@@ -565,6 +645,23 @@ describe("handlePrintWindowOnLoad", () => {
 
             dispatch(domDoc.head.querySelector("link")!, "load");
             expect(startPrintMock).toHaveBeenCalledOnce();
+        });
+    });
+
+    describe("Text node content", () => {
+        it("appends a Text node to the iframe body and prints, skipping element-only steps", () => {
+            const text = document.createTextNode("plain text content");
+            document.body.appendChild(text);
+            const iframe = mountIframe();
+            const data = getPrintData(() => text, {})!;
+
+            handlePrintWindowOnLoad(iframe, data, { copyShadowRoots: true });
+
+            const doc = iframe.contentDocument!;
+            expect(doc.body.lastChild).toBe(data.clonedContentNode);
+            expect(doc.body.textContent).toBe("plain text content");
+            expect(startPrintMock).toHaveBeenCalledOnce();
+            expect(errorSpy).not.toHaveBeenCalled();
         });
     });
 
@@ -820,6 +917,44 @@ describe("handlePrintWindowOnLoad", () => {
             const withIframe = mountIframe();
             handlePrintWindowOnLoad(withIframe, makeData(content), { copyShadowRoots: true });
             expect(withIframe.contentDocument!.querySelector(".host")!.shadowRoot?.innerHTML).toBe("<b>in shadow</b>");
+        });
+    });
+
+    describe("suppressErrors", () => {
+        it("produces no console output at all when every warning and error path is hit", () => {
+            const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+            const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+            const style = addHeadElement("<style>p { color: blue; }</style>") as HTMLStyleElement;
+            Object.defineProperty(style.sheet!, "cssRules", {
+                get() {
+                    throw new Error("SecurityError: cannot access rules");
+                },
+            });
+            addHeadElement("<link rel='stylesheet' href='https://example.com/a.css' disabled>");
+            addHeadElement("<link rel='stylesheet' href=''>");
+            addHeadElement("<link rel='stylesheet' href='https://example.com/missing.css'>");
+            const content = makeContent(
+                "<img src='https://example.com/ok.png'><img src='https://example.com/broken.png'><img src=''><canvas></canvas>",
+            );
+            const iframe = mountIframe();
+            const options: UseReactToPrintOptions = {
+                fonts: [{ family: "A", source: "url(a.woff2)" }],
+                suppressErrors: true,
+            };
+            const data = makeData(content, options);
+            (data.clonedContentNode as Element).querySelector("canvas")!.remove();
+
+            handlePrintWindowOnLoad(iframe, data, options);
+            // A duplicate load event for an already-loaded resource hits the debug log path
+            FakeImage.bySrc("https://example.com/ok.png").onload!();
+            FakeImage.bySrc("https://example.com/ok.png").onload!();
+            FakeImage.bySrc("https://example.com/broken.png").onerror!("error", undefined, undefined, undefined, new Error("404"));
+            dispatch(iframe.contentDocument!.head.querySelector("link")!, "error");
+
+            expect(startPrintMock).toHaveBeenCalledOnce();
+            for (const spy of [errorSpy, warnSpy, debugSpy, logSpy, infoSpy]) {
+                expect(spy).not.toHaveBeenCalled();
+            }
         });
     });
 });
