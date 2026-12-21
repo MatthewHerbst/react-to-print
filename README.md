@@ -53,7 +53,7 @@ It is also possible to lazy set the ref if your content being printed is dynamic
 | **`print`** | `(iframe: HTMLIFrameElement) => Promise<void>` | If passed, this function will be used instead of `window.print` to print the content. Use this to print in non-browser environments such as Electron |
 | **`printDelay`** | `number` | The delay, in milliseconds, between the print content being ready and the print dialog being triggered. Some browsers, notably Safari, do not behave well without a short delay here. Defaults to `500` |
 | **`printIframeProps`** | `{ allow?: string, referrerPolicy?: HTMLAttributeReferrerPolicy, sandbox?: string, width?: string \| number, height?: string \| number }` | Allows setting certain properties of the print iframe, primarily for privacy and security policies. `width`/`height` set the iframe's size (defaulting to the document's client size); some content, particularly responsive layouts, may render differently depending on the iframe size |
-| **`suppressErrors`** | `boolean` | When passed, prevents `console` logging of errors |
+| **`suppressErrors`** | `boolean` | When passed, prevents all `console` logging (errors, warnings, and debug messages) |
 
 ## Compatibility
 

@@ -67,7 +67,11 @@ export function handlePrintWindowOnLoad(
     const resourcesErrored: (Element | Font | FontFace)[] = [];
 
     function markLoaded(resource: Element | Font | FontFace, errorMessages?: unknown[]) {
-        if (resourcesLoaded.includes(resource)) {
+        // A resource can fire more than one settling event (e.g. a video can fire `stalled` and
+        // then `loadeddata`). Each resource must be counted exactly once, otherwise printing would
+        // start before the remaining resources have loaded. The first event to settle a resource
+        // wins: later events, whether successes or errors, are ignored.
+        if (resourcesLoaded.includes(resource) || resourcesErrored.includes(resource)) {
             logMessages({
                 level: "debug",
                 messages: ["Tried to mark a resource that has already been handled", resource],
@@ -125,7 +129,10 @@ export function handlePrintWindowOnLoad(
                         {weight: font.weight, style: font.style}
                     );
                     printWindow.contentDocument!.fonts.add(fontFace);
-                    fontFace.loaded
+                    // Browsers only load a FontFace on their own once something on the page uses it, so
+                    // waiting on `fontFace.loaded` alone would never settle for an unused font and
+                    // printing would never start. `load()` starts loading and returns that same promise
+                    fontFace.load()
                         .then(() => {
                             markLoaded(fontFace);
                         })
@@ -253,7 +260,11 @@ export function handlePrintWindowOnLoad(
         // Copy select states. Without this, the first select option is printed, regardless of
         // selection state
         const selectSelector = 'select';
-        const originalSelects = (contentNode as Element).querySelectorAll(selectSelector);
+        // Content may be a `Text` node, which has no descendants to query (see `getPrintData` for
+        // why other node types are not supported)
+        const originalSelects = contentNode.nodeType === Node.ELEMENT_NODE
+            ? (contentNode as Element).querySelectorAll(selectSelector)
+            : [];
         const copiedSelects = domDoc.querySelectorAll(selectSelector);
         for (let i = 0; i < originalSelects.length; i++) {
             copiedSelects[i].value = originalSelects[i].value;
@@ -289,6 +300,7 @@ export function handlePrintWindowOnLoad(
                                     `Original error: ${(getErrorFromUnknown(error)).message}`,
                                 ],
                                 level: 'warning',
+                                suppressErrors,
                             });
                         }
 
@@ -346,6 +358,7 @@ export function handlePrintWindowOnLoad(
                             logMessages({
                                 messages: ['`react-to-print` encountered a <link> tag with a `disabled` attribute and will ignore it. Note that the `disabled` attribute is deprecated, and some browsers ignore it. You should stop using it. https://developer.mozilla.org/en-US/docs/Web/HTML/Element/link#attr-disabled. The <link> is:', node],
                                 level: 'warning',
+                                suppressErrors,
                             });
                             // `true` because this isn't an error: we are intentionally skipping this node
                             markLoaded(node);
@@ -354,6 +367,7 @@ export function handlePrintWindowOnLoad(
                         logMessages({
                             messages: ['`react-to-print` encountered a <link> tag with an empty `href` attribute. In addition to being invalid HTML, this can cause problems in many browsers, and so the <link> was not loaded. The <link> is:', node],
                             level: 'warning',
+                            suppressErrors,
                         });
                         // `true` because we"ve already shown a warning for this
                         markLoaded(node);

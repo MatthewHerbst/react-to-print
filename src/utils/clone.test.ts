@@ -76,6 +76,17 @@ describe("cloneShadowRoots (additional cases)", () => {
         vi.restoreAllMocks();
     });
 
+    it("is a no-op for Text nodes, which cannot host or contain shadow roots", () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const source = document.createTextNode("text");
+        const target = source.cloneNode(true);
+
+        expect(() => {
+            cloneShadowRoots(source, target, false);
+        }).not.toThrow();
+        expect(errorSpy).not.toHaveBeenCalled();
+    });
+
     it("does not log when structures diverge and suppressErrors is set", () => {
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 

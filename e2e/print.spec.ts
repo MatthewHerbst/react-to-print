@@ -45,6 +45,13 @@ test("prints the cloned content", async ({ page }) => {
     expect(snapshot.bodyText).toContain("Some printable content");
 });
 
+test("prints a Text node returned by the content callback", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-text-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    expect(snapshot.bodyText).toBe("Printable text node");
+});
+
 test("copies global <style> rules into the print iframe", async ({ page }) => {
     await capture.clickPrint(page.locator("#print-button"));
 
@@ -109,4 +116,30 @@ test("applies the documentTitle during printing and restores it afterwards", asy
     expect(snapshot.frameTitle).toBe("e2e-document-title");
     await expect(page.locator("#printWindow")).toHaveCount(0);
     expect(await page.title()).toBe(originalTitle);
+});
+
+// Fonts are served locally here, so a font that never settles fails in seconds, with a reason
+const FONT_PRINT_TIMEOUT_MS = 5_000;
+const FONT_HANG_MESSAGE = "print() was never called: a `fonts` entry never finished loading";
+
+test("prints with a `fonts` entry the printed content does not use, with that font loaded", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-unused-font-button"));
+
+    const [snapshot] = await waitForPrints(page, 1, { timeout: FONT_PRINT_TIMEOUT_MS, message: FONT_HANG_MESSAGE });
+    expect(snapshot.bodyText).toContain("Printable heading");
+    expect(snapshot.fonts).toEqual([expect.objectContaining({ family: "E2E Unused Font", status: "loaded" })]);
+    expect(consoleOutput.messages.filter((msg) => msg.type === "error")).toEqual([]);
+});
+
+test("still prints, and logs an error, when a `fonts` entry fails to load", async ({ page }) => {
+    await page.route("https://fonts.e2e.test/missing.woff2", (route) => route.fulfill({ status: 404 }));
+    await capture.clickPrint(page.locator("#print-missing-font-button"));
+
+    const [snapshot] = await waitForPrints(page, 1, { timeout: FONT_PRINT_TIMEOUT_MS, message: FONT_HANG_MESSAGE });
+    expect(snapshot.bodyText).toContain("Printable heading");
+    expect(snapshot.fonts).toEqual([expect.objectContaining({ family: "E2E Missing Font", status: "error" })]);
+    expect(consoleOutput.messages).toContainEqual({
+        type: "error",
+        text: expect.stringContaining("unable to load a resource"),
+    });
 });

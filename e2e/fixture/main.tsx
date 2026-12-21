@@ -47,6 +47,18 @@ function App() {
         },
     });
 
+    // Fonts that nothing in the printed content uses, as with an app-wide list of fonts. Browsers
+    // never load an unused FontFace on their own. Tests make the "missing" font's request fail
+    const handlePrintUnusedFont = useReactToPrint({
+        contentRef,
+        fonts: [{ family: "E2E Unused Font", source: "url(https://fonts.e2e.test/unused.woff2)" }],
+    });
+    const handlePrintMissingFont = useReactToPrint({
+        contentRef,
+        fonts: [{ family: "E2E Missing Font", source: "url(https://fonts.e2e.test/missing.woff2)" }],
+    });
+    // Prints a bare Text node, which `ContentNode` allows as content
+    const handlePrintText = useReactToPrint({});
     // Same content, but with a `bodyClass` full of irregular whitespace (as can come from
     // template-literal or conditionally-joined class strings)
     const handlePrintWithBodyClass = useReactToPrint({
@@ -58,6 +70,15 @@ function App() {
         <div>
             <button id="print-button" onClick={() => handlePrint()}>
                 Print
+            </button>
+            <button id="print-unused-font-button" onClick={() => handlePrintUnusedFont()}>
+                Print with an unused font
+            </button>
+            <button id="print-missing-font-button" onClick={() => handlePrintMissingFont()}>
+                Print with a font that fails to load
+            </button>
+            <button id="print-text-button" onClick={() => handlePrintText(() => document.createTextNode("Printable text node"))}>
+                Print text node
             </button>
             <button id="print-body-class-button" onClick={() => handlePrintWithBodyClass()}>
                 Print with bodyClass
