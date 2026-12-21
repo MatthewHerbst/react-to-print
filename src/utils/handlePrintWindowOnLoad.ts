@@ -297,6 +297,7 @@ export function handlePrintWindowOnLoad(
                                     `Original error: ${(getErrorFromUnknown(error)).message}`,
                                 ],
                                 level: 'warning',
+                                suppressErrors,
                             });
                         }
 
@@ -354,6 +355,7 @@ export function handlePrintWindowOnLoad(
                             logMessages({
                                 messages: ['`react-to-print` encountered a <link> tag with a `disabled` attribute and will ignore it. Note that the `disabled` attribute is deprecated, and some browsers ignore it. You should stop using it. https://developer.mozilla.org/en-US/docs/Web/HTML/Element/link#attr-disabled. The <link> is:', node],
                                 level: 'warning',
+                                suppressErrors,
                             });
                             // `true` because this isn't an error: we are intentionally skipping this node
                             markLoaded(node);
@@ -362,6 +364,7 @@ export function handlePrintWindowOnLoad(
                         logMessages({
                             messages: ['`react-to-print` encountered a <link> tag with an empty `href` attribute. In addition to being invalid HTML, this can cause problems in many browsers, and so the <link> was not loaded. The <link> is:', node],
                             level: 'warning',
+                            suppressErrors,
                         });
                         // `true` because we"ve already shown a warning for this
                         markLoaded(node);
