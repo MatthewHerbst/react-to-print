@@ -480,7 +480,10 @@ describe("useReactToPrint (additional paths)", () => {
         expect(getPrintIframes()).toHaveLength(0);
     });
 
-    it("prints only the latest request when called again while onBeforePrint is pending", async () => {
+    it.each([
+        { order: "first request's resolves first", resolveOrder: [0, 1] },
+        { order: "second request's resolves first", resolveOrder: [1, 0] },
+    ])("prints only the latest request when called again while onBeforePrint is pending ($order)", async ({ resolveOrder }) => {
         const { print } = recordingPrint();
         const beforePrintResolvers: (() => void)[] = [];
         const onBeforePrint = vi.fn(() => new Promise<void>((resolve) => { beforePrintResolvers.push(resolve); }));
@@ -490,9 +493,7 @@ describe("useReactToPrint (additional paths)", () => {
         await act(async () => {
             result.current.handlePrint();
             result.current.handlePrint();
-            // Whichever order they resolve in, only the second request prints
-            beforePrintResolvers[1]();
-            beforePrintResolvers[0]();
+            resolveOrder.forEach((index) => { beforePrintResolvers[index](); });
             await vi.runAllTimersAsync();
         });
 
