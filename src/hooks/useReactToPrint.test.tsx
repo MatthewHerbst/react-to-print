@@ -422,6 +422,151 @@ describe("useReactToPrint (additional paths)", () => {
         expect(getPrintIframes()).toEqual([snapshots[1].iframe]);
     });
 
+    it("prints once, without errors, when called again before the first print starts", async () => {
+        const { print, snapshots } = recordingPrint();
+        const onAfterPrint = vi.fn();
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const result = setup({ print, onAfterPrint, printDelay: 500 });
+
+        await act(async () => {
+            result.current.handlePrint();
+            await vi.advanceTimersByTimeAsync(100);
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        // The second request replaced the first, which ends silently
+        expect(print).toHaveBeenCalledOnce();
+        expect(onAfterPrint).toHaveBeenCalledOnce();
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(snapshots[0].bodyHTML).toContain("printable content");
+        expect(getPrintIframes()).toHaveLength(0);
+    });
+
+    it("prints a second time when called while the first print's custom print is still running", async () => {
+        const printedIframes: HTMLIFrameElement[] = [];
+        const resolvers: (() => void)[] = [];
+        const print = vi.fn((iframe: HTMLIFrameElement) => {
+            printedIframes.push(iframe);
+            return new Promise<void>((resolve) => { resolvers.push(resolve); });
+        });
+        const onAfterPrint = vi.fn();
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const result = setup({ print, onAfterPrint, printDelay: 0 });
+
+        await act(async () => {
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+        expect(print).toHaveBeenCalledOnce();
+
+        await act(async () => {
+            result.current.handlePrint();
+            // The first print finishes after the second has started
+            resolvers[0]();
+            await vi.runAllTimersAsync();
+        });
+
+        // The first print's cleanup must not remove the second print's iframe
+        expect(print).toHaveBeenCalledTimes(2);
+        expect(printedIframes[1].isConnected).toBe(true);
+
+        await act(async () => {
+            resolvers[1]();
+            await vi.runAllTimersAsync();
+        });
+        expect(onAfterPrint).toHaveBeenCalledTimes(2);
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(getPrintIframes()).toHaveLength(0);
+    });
+
+    it.each([
+        { order: "first request's resolves first", resolveOrder: [0, 1] },
+        { order: "second request's resolves first", resolveOrder: [1, 0] },
+    ])("prints only the latest request when called again while onBeforePrint is pending ($order)", async ({ resolveOrder }) => {
+        const { print } = recordingPrint();
+        const beforePrintResolvers: (() => void)[] = [];
+        const onBeforePrint = vi.fn(() => new Promise<void>((resolve) => { beforePrintResolvers.push(resolve); }));
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const result = setup({ print, onBeforePrint, printDelay: 0, preserveAfterPrint: true });
+
+        await act(async () => {
+            result.current.handlePrint();
+            result.current.handlePrint();
+            resolveOrder.forEach((index) => { beforePrintResolvers[index](); });
+            await vi.runAllTimersAsync();
+        });
+
+        expect(onBeforePrint).toHaveBeenCalledTimes(2);
+        expect(print).toHaveBeenCalledOnce();
+        expect(getPrintIframes()).toHaveLength(1);
+        expect(errorSpy).not.toHaveBeenCalled();
+        // The skipped request says why it did not print
+        expect(warnSpy).toHaveBeenCalledExactlyOnceWith([
+            expect.stringContaining("a newer print was requested (by this or another `useReactToPrint` hook) while waiting for this request's `onBeforePrint`"),
+        ]);
+    });
+
+    it("does not warn about a skipped request when suppressErrors is set", async () => {
+        const { print } = recordingPrint();
+        const onBeforePrint = vi.fn(() => Promise.resolve());
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const result = setup({ print, onBeforePrint, printDelay: 0, suppressErrors: true });
+
+        await act(async () => {
+            result.current.handlePrint();
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(print).toHaveBeenCalledOnce();
+        expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it("lets separate hooks replace each other's pending prints, since they share the print iframe", async () => {
+        const first = recordingPrint();
+        const second = recordingPrint();
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const firstHook = setup({ print: first.print, printDelay: 500 });
+        const secondHook = setup({ print: second.print, printDelay: 500 });
+
+        await act(async () => {
+            firstHook.current.handlePrint();
+            await vi.advanceTimersByTimeAsync(100);
+            secondHook.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(first.print).not.toHaveBeenCalled();
+        expect(second.print).toHaveBeenCalledOnce();
+        expect(errorSpy).not.toHaveBeenCalled();
+    });
+
+    it("skips, with a warning, a request whose onBeforePrint resolves after another hook printed", async () => {
+        const first = recordingPrint();
+        const second = recordingPrint();
+        let resolveBeforePrint!: () => void;
+        const onBeforePrint = vi.fn(() => new Promise<void>((resolve) => { resolveBeforePrint = resolve; }));
+        const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        // Only the first hook has an onBeforePrint
+        const firstHook = setup({ print: first.print, onBeforePrint, printDelay: 0 });
+        const secondHook = setup({ print: second.print, printDelay: 0 });
+
+        await act(async () => {
+            firstHook.current.handlePrint();
+            secondHook.current.handlePrint();
+            resolveBeforePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(first.print).not.toHaveBeenCalled();
+        expect(second.print).toHaveBeenCalledOnce();
+        expect(warnSpy).toHaveBeenCalledExactlyOnceWith([
+            expect.stringContaining("by this or another `useReactToPrint` hook"),
+        ]);
+    });
+
     it("mounts the print iframe synchronously when there is no onBeforePrint", () => {
         const print = vi.fn(() => Promise.resolve());
         const result = setup({ print });

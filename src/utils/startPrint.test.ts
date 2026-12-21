@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_PRINT_WINDOW_ID } from "../consts";
+import { removePreviousPrintIframe } from "./removePrintIframe";
 import { startPrint } from "./startPrint";
 
 const DESKTOP_USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -475,11 +476,56 @@ describe("startPrint", () => {
         });
     });
 
+    describe("when the print iframe is removed before printing starts", () => {
+        it("stays silent when a newer print replaced it, and neither prints nor calls onAfterPrint", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            const nativePrint = stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onAfterPrint = vi.fn();
+            const onPrintError = vi.fn();
+
+            startPrint(iframe, { onAfterPrint, onPrintError, printDelay: 100 });
+            removePreviousPrintIframe();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(nativePrint).not.toHaveBeenCalled();
+            expect(onAfterPrint).not.toHaveBeenCalled();
+            expect(onPrintError).not.toHaveBeenCalled();
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+
+        it("logs that it was removed when something else removed it", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            const nativePrint = stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, { onAfterPrint, printDelay: 100 });
+            iframe.remove();
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(String((errorSpy.mock.calls[0][0] as unknown[])[0])).toContain("print iframe was removed from the document before printing started");
+            expect(nativePrint).not.toHaveBeenCalled();
+            expect(onAfterPrint).not.toHaveBeenCalled();
+        });
+
+        it("does not log when suppressErrors is set", async () => {
+            const iframe = document.createElement("iframe");
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, { printDelay: 0, suppressErrors: true });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+    });
+
     describe("without a contentWindow", () => {
         it("logs an error and neither prints nor calls onAfterPrint", async () => {
-            // A detached iframe has no browsing context, so `contentWindow` is null
-            const iframe = document.createElement("iframe");
-            expect(iframe.contentWindow).toBeNull();
+            // Browsers give an attached iframe a contentWindow; this guards against one that doesn't
+            const { iframe } = mountPrintIframe();
+            vi.spyOn(iframe, "contentWindow", "get").mockReturnValue(null);
             const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
             const print = vi.fn(() => Promise.resolve());
             const onAfterPrint = vi.fn();
@@ -494,15 +540,45 @@ describe("startPrint", () => {
             expect(onAfterPrint).not.toHaveBeenCalled();
             expect(onPrintError).not.toHaveBeenCalled();
         });
+    });
 
-        it("does not log when suppressErrors is set", async () => {
-            const iframe = document.createElement("iframe");
-            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    describe("cleanup after printing", () => {
+        it.each(MOBILE_USER_AGENTS)("removes only its own iframe, not a newer print's (%s)", async (userAgent) => {
+            setUserAgent(userAgent);
+            const first = mountPrintIframe();
+            stubNativePrint(first.contentWindow);
+            const onAfterPrint = vi.fn();
 
-            startPrint(iframe, { printDelay: 0, suppressErrors: true });
+            startPrint(first.iframe, { onAfterPrint, printDelay: 0 });
             await vi.advanceTimersByTimeAsync(0);
 
-            expect(errorSpy).not.toHaveBeenCalled();
+            // A new print starts during the first print's mobile dialog delay
+            removePreviousPrintIframe();
+            const second = mountPrintIframe();
+            await vi.advanceTimersByTimeAsync(500);
+
+            // The first print finished normally, without removing the second print's iframe
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(second.iframe.isConnected).toBe(true);
+        });
+
+        it("removes only its own iframe when a custom print resolves after a newer print started", async () => {
+            const first = mountPrintIframe();
+            let resolvePrint!: () => void;
+            const print = vi.fn(() => new Promise<void>((resolve) => { resolvePrint = resolve; }));
+            const onAfterPrint = vi.fn();
+
+            startPrint(first.iframe, { print, onAfterPrint, printDelay: 0 });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(print).toHaveBeenCalledOnce();
+
+            removePreviousPrintIframe();
+            const second = mountPrintIframe();
+            resolvePrint();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onAfterPrint).toHaveBeenCalledOnce();
+            expect(second.iframe.isConnected).toBe(true);
         });
     });
 });

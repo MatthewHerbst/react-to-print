@@ -1,5 +1,5 @@
 import { logMessages } from "./logMessage";
-import { removePrintIframe } from "./removePrintIframe";
+import { removePrintIframe, wasReplacedByNewerPrint } from "./removePrintIframe";
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
 import { getErrorFromUnknown } from "./getErrorMessage";
 
@@ -25,12 +25,24 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
 
     // Some browsers such as Safari don't always behave well without this timeout
     setTimeout(() => {
+        if (!printWindow.isConnected) {
+            // A newer print replaced this one before it started, which needs no message.
+            // Otherwise, something outside the library removed the print iframe.
+            if (!wasReplacedByNewerPrint(printWindow)) {
+                logMessages({
+                    messages: ["Printing was cancelled because the print iframe was removed from the document before printing started."],
+                    suppressErrors,
+                });
+            }
+            return;
+        }
+
         if (printWindow.contentWindow) {
             printWindow.contentWindow.focus(); // Needed for IE 11
 
             function handleAfterPrint() {
                 onAfterPrint?.()
-                removePrintIframe(preserveAfterPrint)
+                removePrintIframe(printWindow, preserveAfterPrint)
             }
 
             if (print) {
