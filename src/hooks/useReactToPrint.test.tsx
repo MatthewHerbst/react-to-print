@@ -624,6 +624,52 @@ describe("useReactToPrint (additional paths)", () => {
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onBeforePrint` function:", "not ready"]);
     });
 
+    it("does not report an error from the optional-content callback as an onBeforePrint error", async () => {
+        // The error is not the library's to handle: it propagates as an unhandled rejection, as it
+        // propagates to the caller when there is no onBeforePrint. Capture it in place of Vitest's
+        // own handler, which would otherwise fail the run.
+        const unhandled: unknown[] = [];
+        const vitestHandlers = process.listeners("unhandledRejection");
+        process.removeAllListeners("unhandledRejection");
+        process.on("unhandledRejection", (reason) => unhandled.push(reason));
+
+        try {
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onPrintError = vi.fn();
+            const print = vi.fn(() => Promise.resolve());
+            const error = new Error("content failed");
+            const result = setup({ print, onBeforePrint: () => Promise.resolve(), onPrintError });
+
+            await act(async () => {
+                result.current.handlePrint(() => { throw error; });
+                await vi.runAllTimersAsync();
+            });
+            // Node reports unhandled rejections after the microtask queue drains. `setImmediate`
+            // is faked by default, so wait on a real one
+            vi.useRealTimers();
+            await new Promise((resolve) => { setImmediate(resolve); });
+
+            expect(onPrintError).not.toHaveBeenCalled();
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(print).not.toHaveBeenCalled();
+            expect(unhandled).toEqual([error]);
+        } finally {
+            process.removeAllListeners("unhandledRejection");
+            for (const handler of vitestHandlers) {
+                process.on("unhandledRejection", handler);
+            }
+        }
+    });
+
+    it("lets an error from the optional-content callback reach the caller when there is no onBeforePrint", () => {
+        const onPrintError = vi.fn();
+        const error = new Error("content failed");
+        const result = setup({ print: vi.fn(() => Promise.resolve()), onPrintError });
+
+        expect(() => { result.current.handlePrint(() => { throw error; }); }).toThrow(error);
+        expect(onPrintError).not.toHaveBeenCalled();
+    });
+
     it("does not log an onBeforePrint rejection when suppressErrors is set", async () => {
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const print = vi.fn(() => Promise.resolve());

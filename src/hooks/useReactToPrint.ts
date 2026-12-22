@@ -92,11 +92,15 @@ export function useReactToPrint({
         // TODO: At this point we should remove `onBeforePrint` completely and just have consumers
         // call the print function when they are ready. 
         if (onBeforePrint) {
-            onBeforePrint()
-                .then(() => {
+            // Handle the rejection in `then`'s second argument, not a `.catch` after it, so only
+            // `onBeforePrint`'s own rejection is reported as an `onBeforePrint` error. An error
+            // thrown by `beginPrint` (for example by the optional-content callback) is not one,
+            // so it propagates, as it does when there is no `onBeforePrint`.
+            onBeforePrint().then(
+                () => {
                     beginPrint();
-                })
-                .catch((error: unknown) => {
+                },
+                (error: unknown) => {
                     if (onPrintError) {
                         onPrintError("onBeforePrint", getErrorFromUnknown(error));
                     } else {
@@ -107,7 +111,8 @@ export function useReactToPrint({
                             suppressErrors,
                         });
                     }
-                });
+                },
+            );
         } else {
             beginPrint();
         }
