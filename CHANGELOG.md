@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- FIX [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): Content whose root node is itself a `<canvas>`, `<select>`, `<img>` or `<video>` is now handled like the same element nested inside the content. Previously only descendants were found, so a root `<canvas>` printed blank, a root `<select>` printed its first option, and a root `<img>` or `<video>` was not waited for before printing
 - FIX [870](https://github.com/MatthewHerbst/react-to-print/pull/870): A custom `print` function that throws synchronously, instead of returning a rejected promise, is now reported through `onPrintError` (or logged) like a rejection. Previously the error escaped uncaught
 - FIX [869](https://github.com/MatthewHerbst/react-to-print/pull/869): When `onBeforePrint` rejects and there is no `onPrintError`, the error is now logged (respecting `suppressErrors`). Previously printing silently did nothing
 - FIX [868](https://github.com/MatthewHerbst/react-to-print/pull/868): When a custom `print` function rejects and there is no `onPrintError`, the logged message now includes the rejection reason. Previously only a generic message was logged

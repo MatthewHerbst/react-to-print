@@ -30,8 +30,23 @@ function ShadowWidget() {
     return <div id="shadow-host" ref={hostRef} />;
 }
 
+/** A canvas painted solid rgb(200, 0, 0), which is the content's root node when printed */
+function PaintedCanvas({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasElement | null> }) {
+    useEffect(() => {
+        const context = canvasRef.current?.getContext("2d");
+        if (context) {
+            context.fillStyle = "rgb(200, 0, 0)";
+            context.fillRect(0, 0, 200, 100);
+        }
+    }, [canvasRef]);
+
+    return <canvas id="root-canvas" ref={canvasRef} width={200} height={100} />;
+}
+
 function App() {
     const contentRef = useRef<HTMLDivElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const selectRef = useRef<HTMLSelectElement>(null);
     const [afterPrintCount, setAfterPrintCount] = useState(0);
 
     const handlePrint = useReactToPrint({
@@ -66,6 +81,10 @@ function App() {
         bodyClass: "  print-body\tprint-fixture   is-printing\n",
     });
 
+    // Content whose root node is itself a <canvas> or a <select>
+    const handlePrintCanvasRoot = useReactToPrint({ contentRef: canvasRef });
+    const handlePrintSelectRoot = useReactToPrint({ contentRef: selectRef });
+
     return (
         <div>
             <button id="print-button" onClick={() => handlePrint()}>
@@ -83,6 +102,18 @@ function App() {
             <button id="print-body-class-button" onClick={() => handlePrintWithBodyClass()}>
                 Print with bodyClass
             </button>
+            <button id="print-canvas-root-button" onClick={() => handlePrintCanvasRoot()}>
+                Print the canvas
+            </button>
+            <button id="print-select-root-button" onClick={() => handlePrintSelectRoot()}>
+                Print the select
+            </button>
+            <PaintedCanvas canvasRef={canvasRef} />
+            <select id="root-select" ref={selectRef} defaultValue="first">
+                <option value="first">First</option>
+                <option value="second">Second</option>
+                <option value="third">Third</option>
+            </select>
             <div id="after-print-count" data-count={afterPrintCount}>
                 {afterPrintCount}
             </div>

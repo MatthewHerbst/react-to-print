@@ -686,6 +686,20 @@ describe("handlePrintWindowOnLoad", () => {
             expect((doc.querySelector("#s1") as HTMLSelectElement).value).toBe("c");
             expect((doc.querySelector("#s2") as HTMLSelectElement).value).toBe("y");
         });
+
+        it("copies the selected value of a <select> that is the content's root node", () => {
+            const select = document.createElement("select");
+            select.innerHTML = "<option value='a'>A</option><option value='b'>B</option>";
+            document.body.appendChild(select);
+            select.value = "b";
+            const iframe = mountIframe();
+            const data = makeData(select);
+            (data.clonedContentNode as HTMLSelectElement).selectedIndex = 0;
+
+            handlePrintWindowOnLoad(iframe, data, {});
+
+            expect(iframe.contentDocument!.querySelector("select")!.value).toBe("b");
+        });
     });
 
     describe("canvas", () => {
@@ -704,6 +718,19 @@ describe("handlePrintWindowOnLoad", () => {
 
             expect(drawImages[0]).toHaveBeenCalledExactlyOnceWith(content.querySelector("#c1"), 0, 0);
             expect(drawImages[1]).toHaveBeenCalledExactlyOnceWith(content.querySelector("#c2"), 0, 0);
+        });
+
+        it("draws a canvas that is the content's root node", () => {
+            const canvas = document.createElement("canvas");
+            document.body.appendChild(canvas);
+            const iframe = mountIframe();
+            const data = makeData(canvas);
+            const drawImage = vi.fn();
+            Object.defineProperty(data.clonedContentNode, "getContext", { value: () => ({ drawImage }) });
+
+            handlePrintWindowOnLoad(iframe, data, {});
+
+            expect(drawImage).toHaveBeenCalledExactlyOnceWith(canvas, 0, 0);
         });
 
         it("logs when an original canvas has no counterpart in the print document", () => {
