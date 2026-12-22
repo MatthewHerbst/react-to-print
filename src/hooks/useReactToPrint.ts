@@ -97,7 +97,16 @@ export function useReactToPrint({
                     beginPrint();
                 })
                 .catch((error: unknown) => {
-                    onPrintError?.("onBeforePrint", getErrorFromUnknown(error));
+                    if (onPrintError) {
+                        onPrintError("onBeforePrint", getErrorFromUnknown(error));
+                    } else {
+                        // Log the rejection as-is: `getErrorFromUnknown` would replace a non-Error
+                        // value with "Unknown Error"
+                        logMessages({
+                            messages: ["An error was thrown by the specified `onBeforePrint` function:", error],
+                            suppressErrors,
+                        });
+                    }
                 });
         } else {
             beginPrint();

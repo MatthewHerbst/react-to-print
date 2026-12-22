@@ -53,11 +53,16 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                 })
                     .then(handleAfterPrint)
                     .catch((error: unknown) => {
+                        // A failed print is still finished, so clean up as after a successful one
+                        removePrintIframe(printWindow, preserveAfterPrint);
+
                         if (onPrintError) {
                             onPrintError('print', getErrorFromUnknown(error));
                         } else {
                             logMessages({
-                                messages: ["An error was thrown by the specified `print` function"],
+                                // Log the rejection as-is: `getErrorFromUnknown` would replace a
+                                // non-Error value with "Unknown Error"
+                                messages: ["An error was thrown by the specified `print` function:", error],
                                 suppressErrors,
                             });
                         }

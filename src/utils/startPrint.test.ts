@@ -221,16 +221,31 @@ describe("startPrint", () => {
             const { iframe } = mountPrintIframe();
             const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
             const onAfterPrint = vi.fn();
+            const error = new Error("nope");
 
             startPrint(iframe, {
-                print: () => Promise.reject(new Error("nope")),
+                print: () => Promise.reject(error),
                 onAfterPrint,
                 printDelay: 0,
             });
             await vi.advanceTimersByTimeAsync(0);
 
-            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function"]);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", error]);
             expect(onAfterPrint).not.toHaveBeenCalled();
+        });
+
+        it("logs a non-Error rejection as-is when there is no onPrintError", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+                print: () => Promise.reject("printer offline"),
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", "printer offline"]);
         });
 
         it("logs nothing when print rejects and suppressErrors is set", async () => {
@@ -247,6 +262,35 @@ describe("startPrint", () => {
 
             expect(errorSpy).not.toHaveBeenCalled();
             expect(warnSpy).not.toHaveBeenCalled();
+        });
+
+        it("removes the iframe when print rejects", async () => {
+            const { iframe } = mountPrintIframe();
+            const onPrintError = vi.fn();
+
+            startPrint(iframe, {
+                print: () => Promise.reject(new Error("nope")),
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).toHaveBeenCalledOnce();
+            expect(iframe.isConnected).toBe(false);
+        });
+
+        it("keeps the iframe when print rejects and preserveAfterPrint is true", async () => {
+            const { iframe } = mountPrintIframe();
+
+            startPrint(iframe, {
+                print: () => Promise.reject(new Error("nope")),
+                onPrintError: vi.fn(),
+                preserveAfterPrint: true,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(iframe.isConnected).toBe(true);
         });
 
         it("routes a synchronous throw from print to onPrintError, like a rejection", async () => {
