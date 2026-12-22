@@ -46,7 +46,11 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
             }
 
             if (print) {
-                print(printWindow)
+                // Run `print` inside a promise so a synchronous throw is handled like a rejection,
+                // instead of escaping this timer callback uncaught
+                new Promise<void>((resolve) => {
+                    resolve(print(printWindow));
+                })
                     .then(handleAfterPrint)
                     .catch((error: unknown) => {
                         if (onPrintError) {
