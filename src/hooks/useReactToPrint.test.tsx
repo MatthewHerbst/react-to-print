@@ -611,6 +611,19 @@ describe("useReactToPrint (additional paths)", () => {
         expect(getPrintIframes()).toHaveLength(0);
     });
 
+    it("logs a non-Error onBeforePrint rejection as-is", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        const result = setup({ print: vi.fn(() => Promise.resolve()), onBeforePrint: () => Promise.reject("not ready") });
+
+        await act(async () => {
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onBeforePrint` function:", "not ready"]);
+    });
+
     it("does not log an onBeforePrint rejection when suppressErrors is set", async () => {
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const print = vi.fn(() => Promise.resolve());
