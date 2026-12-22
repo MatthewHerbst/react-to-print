@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- FIX [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): An `onAfterPrint` that returns a rejected promise (for example an `async` function that throws) is now logged as an `onAfterPrint` error (respecting `suppressErrors`), like a synchronous throw. Previously the rejection was unhandled. The print iframe is still removed without waiting for the promise
+- FIX [877](https://github.com/MatthewHerbst/react-to-print/pull/877): An `onAfterPrint` that returns a rejected promise (for example an `async` function that throws) is now logged as an `onAfterPrint` error (respecting `suppressErrors`), like a synchronous throw. Previously the rejection was unhandled. The print iframe is still removed without waiting for the promise
 - FIX [871](https://github.com/MatthewHerbst/react-to-print/pull/871): An error thrown by `onAfterPrint` is now logged as an `onAfterPrint` error (respecting `suppressErrors`), and the print iframe is still removed. Previously, with a custom `print` function it was reported to `onPrintError` as a `print` error, and with the browser's print it escaped uncaught and left the print iframe in the document
 - FIX [870](https://github.com/MatthewHerbst/react-to-print/pull/870): A custom `print` function that throws synchronously, instead of returning a rejected promise, is now reported through `onPrintError` (or logged) like a rejection. Previously the error escaped uncaught
 - FIX [869](https://github.com/MatthewHerbst/react-to-print/pull/869): When `onBeforePrint` rejects and there is no `onPrintError`, the error is now logged (respecting `suppressErrors`). Previously printing silently did nothing
