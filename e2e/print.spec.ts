@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
     collectConsole,
+    consoleErrors,
     installPrintCapture,
     printCount,
     topLevelPrintCalls,
@@ -138,8 +139,7 @@ test("still prints, and logs an error, when a `fonts` entry fails to load", asyn
     const [snapshot] = await waitForPrints(page, 1, { timeout: FONT_PRINT_TIMEOUT_MS, message: FONT_HANG_MESSAGE });
     expect(snapshot.bodyText).toContain("Printable heading");
     expect(snapshot.fonts).toEqual([expect.objectContaining({ family: "E2E Missing Font", status: "error" })]);
-    expect(consoleOutput.messages).toContainEqual({
-        type: "error",
-        text: expect.stringContaining("unable to load a resource"),
-    });
+    // Read the page's own record of `console.error` calls: Playwright's `msg.text()` formats the
+    // library's array messages differently in each browser
+    expect(await consoleErrors(page)).toContainEqual(expect.stringContaining("unable to load a resource"));
 });

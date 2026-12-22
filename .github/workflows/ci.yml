@@ -41,8 +41,14 @@ jobs:
       - name: Unit tests
         run: npm test
 
+  # One job per browser engine, so a failure is labelled with the browser it happened in
   e2e:
+    name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v7
 
@@ -55,18 +61,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run Playwright tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --project="*-${{ matrix.browser }}"
 
       # Keep the traces Playwright records when a test is retried; the runner is discarded otherwise
       - name: Upload Playwright traces
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.browser }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14
