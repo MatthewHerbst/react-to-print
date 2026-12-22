@@ -22,7 +22,7 @@
     "build": "npm run clean && tsc -p tsconfig.build.json && vite build",
     "clean": "rm -rf dist",
     "lint": "eslint ./src",
-    "prepare": "npm run lint && npm run build && husky install",
+    "prepare": "npm run lint && npm run build",
     "start": "vite -c vite.config.dev.mts",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -64,9 +64,7 @@
     "eslint": "^9.39.3",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.0.1",
-    "husky": "^9.1.7",
     "jsdom": "^31.2.0",
-    "lint-staged": "^16.2.7",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-tabs": "^6.1.0",
@@ -76,10 +74,5 @@
     "typescript-eslint": "^8.56.0",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
-  },
-  "lint-staged": {
-    "src/**/*.{ts,tsx}": [
-      "eslint"
-    ]
   }
 }
