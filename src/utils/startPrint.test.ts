@@ -292,6 +292,39 @@ describe("startPrint", () => {
 
             expect(iframe.isConnected).toBe(true);
         });
+
+        it("routes a synchronous throw from print to onPrintError, like a rejection", async () => {
+            const { iframe } = mountPrintIframe();
+            const error = new Error("thrown before returning a promise");
+            const onPrintError = vi.fn();
+            const onAfterPrint = vi.fn();
+
+            startPrint(iframe, {
+                print: () => { throw error; },
+                onAfterPrint,
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).toHaveBeenCalledExactlyOnceWith("print", error);
+            expect(onAfterPrint).not.toHaveBeenCalled();
+            expect(iframe.isConnected).toBe(false);
+        });
+
+        it("logs a synchronous throw from print, with the error, when there is no onPrintError", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("thrown before returning a promise");
+
+            startPrint(iframe, {
+                print: () => { throw error; },
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", error]);
+        });
     });
 
     describe("native print", () => {
