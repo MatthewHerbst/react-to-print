@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- CHORE [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): Run the e2e tests in Firefox and WebKit (the engine behind Safari) as well as Chromium, locally and in CI (one CI job per browser). No change to the published package
+- CHORE [876](https://github.com/MatthewHerbst/react-to-print/pull/876): Run the e2e tests in Firefox and WebKit (the engine behind Safari) as well as Chromium, locally and in CI (one CI job per browser). No change to the published package
 - FIX [870](https://github.com/MatthewHerbst/react-to-print/pull/870): A custom `print` function that throws synchronously, instead of returning a rejected promise, is now reported through `onPrintError` (or logged) like a rejection. Previously the error escaped uncaught
 - FIX [869](https://github.com/MatthewHerbst/react-to-print/pull/869): When `onBeforePrint` rejects and there is no `onPrintError`, the error is now logged (respecting `suppressErrors`). Previously printing silently did nothing
 - FIX [868](https://github.com/MatthewHerbst/react-to-print/pull/868): When a custom `print` function rejects and there is no `onPrintError`, the logged message now includes the rejection reason. Previously only a generic message was logged
