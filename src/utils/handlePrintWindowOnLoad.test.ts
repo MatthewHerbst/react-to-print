@@ -557,6 +557,23 @@ describe("handlePrintWindowOnLoad", () => {
             expect(errorSpy).not.toHaveBeenCalled();
         });
 
+        it("counts a video whose loading already failed, with its error logged, instead of waiting for an event", () => {
+            // The clone starts loading when it is created, so its load can fail, and fire `error`,
+            // before the print iframe's onload attaches any listeners
+            const content = makeContent("<video src='https://example.com/v.mp4'></video>");
+            const iframe = mountIframe();
+            const data = makeData(content);
+            const mediaError = { code: 4, message: "" };
+            Object.defineProperty(data.clonedVideoNodes[0], "error", { value: mediaError });
+
+            handlePrintWindowOnLoad(iframe, data, {});
+
+            expect(startPrintMock).toHaveBeenCalledOnce();
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toContain("Error loading video");
+            expect(errorSpy.mock.calls[0][0]).toContain(mediaError);
+        });
+
         it.each([
             ["stalled then loadeddata", ["stalled", "loadeddata"]],
             ["stalled twice", ["stalled", "stalled"]],
