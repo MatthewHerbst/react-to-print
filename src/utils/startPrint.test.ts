@@ -309,20 +309,21 @@ describe("startPrint", () => {
 
             expect(onPrintError).toHaveBeenCalledExactlyOnceWith("print", error);
             expect(onAfterPrint).not.toHaveBeenCalled();
+            expect(iframe.isConnected).toBe(false);
         });
 
-        it("logs a synchronous throw from print when there is no onPrintError", async () => {
+        it("logs a synchronous throw from print, with the error, when there is no onPrintError", async () => {
             const { iframe } = mountPrintIframe();
             const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("thrown before returning a promise");
 
             startPrint(iframe, {
-                print: () => { throw new Error("thrown before returning a promise"); },
+                print: () => { throw error; },
                 printDelay: 0,
             });
             await vi.advanceTimersByTimeAsync(0);
 
-            expect(errorSpy).toHaveBeenCalledOnce();
-            expect(errorSpy.mock.calls[0][0]).toEqual(expect.arrayContaining([expect.stringContaining("An error was thrown by the specified `print` function")]));
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", error]);
         });
     });
 
