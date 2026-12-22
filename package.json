@@ -23,7 +23,7 @@
     "clean": "rm -rf dist",
     "lint": "eslint ./src",
     "prepare": "npm run lint && npm run build && husky install",
-    "start": "vite -c vite.config.dev.ts",
+    "start": "vite -c vite.config.dev.mts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

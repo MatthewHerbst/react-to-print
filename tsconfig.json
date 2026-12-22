@@ -12,6 +12,9 @@
     ],
     "module": "ESNext", // Required for Vite
     "moduleResolution": "bundler",
+    // The `.mts` Vite configs import each other by their real filename, which Node's resolver
+    // needs. tsconfig.build.json turns this off for the library source
+    "allowImportingTsExtensions": true,
     "outDir": "dist",
     "rootDir": ".", // scripts/ imports the package by name; tsconfig.build.json narrows this to ./src
     "removeComments": true, // Strips all comments from TypeScript files when converting into JavaScript- you rarely read compiled code so this saves space
@@ -38,6 +41,7 @@
     "./e2e",
     "./examples",
     "./scripts",
-    "*.ts"
+    "*.ts",
+    "*.mts"
   ]
 }

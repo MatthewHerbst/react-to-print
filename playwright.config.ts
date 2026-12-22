@@ -30,13 +30,13 @@ export default defineConfig({
     ],
     webServer: [
         {
-            command: `vite -c e2e/vite.config.ts --port ${FIXTURE_PORT} --strictPort`,
+            command: `vite -c e2e/vite.config.mts --port ${FIXTURE_PORT} --strictPort`,
             url: `http://localhost:${FIXTURE_PORT}`,
             reuseExistingServer: !process.env.CI,
             timeout: 120_000,
         },
         {
-            command: `vite -c e2e/vite.examples.config.ts --port ${EXAMPLES_PORT} --strictPort`,
+            command: `vite -c e2e/vite.examples.config.mts --port ${EXAMPLES_PORT} --strictPort`,
             url: `http://localhost:${EXAMPLES_PORT}`,
             reuseExistingServer: !process.env.CI,
             timeout: 120_000,
