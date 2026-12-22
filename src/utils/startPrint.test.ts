@@ -221,16 +221,31 @@ describe("startPrint", () => {
             const { iframe } = mountPrintIframe();
             const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
             const onAfterPrint = vi.fn();
+            const error = new Error("nope");
 
             startPrint(iframe, {
-                print: () => Promise.reject(new Error("nope")),
+                print: () => Promise.reject(error),
                 onAfterPrint,
                 printDelay: 0,
             });
             await vi.advanceTimersByTimeAsync(0);
 
-            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function"]);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", error]);
             expect(onAfterPrint).not.toHaveBeenCalled();
+        });
+
+        it("logs a non-Error rejection as-is when there is no onPrintError", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+                print: () => Promise.reject("printer offline"),
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", "printer offline"]);
         });
 
         it("logs nothing when print rejects and suppressErrors is set", async () => {
