@@ -84,6 +84,8 @@ function App() {
     // Content whose root node is itself a <canvas> or a <select>
     const handlePrintCanvasRoot = useReactToPrint({ contentRef: canvasRef });
     const handlePrintSelectRoot = useReactToPrint({ contentRef: selectRef });
+    // Content whose root node is itself a shadow host
+    const handlePrintShadowHostRoot = useReactToPrint({ copyShadowRoots: true });
 
     return (
         <div>
@@ -107,6 +109,9 @@ function App() {
             </button>
             <button id="print-select-root-button" onClick={() => handlePrintSelectRoot()}>
                 Print the select
+            </button>
+            <button id="print-shadow-host-root-button" onClick={() => handlePrintShadowHostRoot(() => document.getElementById("shadow-host"))}>
+                Print the shadow host
             </button>
             <PaintedCanvas canvasRef={canvasRef} />
             <select id="root-select" ref={selectRef} defaultValue="first">

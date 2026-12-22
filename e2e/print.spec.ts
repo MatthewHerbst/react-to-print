@@ -69,6 +69,14 @@ test("prints the selected option of a <select> that is the content's root node",
     expect(snapshot.form.select).toBe("third");
 });
 
+test("with copyShadowRoots, copies the shadow root of a shadow host that is the content's root node", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-shadow-host-root-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    expect(snapshot.shadowRootTexts).toEqual(["Shadow content"]);
+    expect(snapshot.shadowContentStyles).toEqual([expect.objectContaining({ color: "rgb(70, 80, 90)" })]);
+});
+
 test("copies global <style> rules into the print iframe", async ({ page }) => {
     await capture.clickPrint(page.locator("#print-button"));
 
