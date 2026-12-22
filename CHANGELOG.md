@@ -3,6 +3,7 @@
 ## Unreleased
 
 - FIX [875](https://github.com/MatthewHerbst/react-to-print/pull/875): A `<video>` (without a `poster`) whose source had already failed to load by the time the print iframe loaded no longer hangs printing forever. Seen in Firefox, where a fast-failing video fires its only `error` event before the library listens for it. It is now logged and counted as errored, like other failed resources
+- FIX [871](https://github.com/MatthewHerbst/react-to-print/pull/871): An error thrown by `onAfterPrint` is now logged as an `onAfterPrint` error (respecting `suppressErrors`), and the print iframe is still removed. Previously, with a custom `print` function it was reported to `onPrintError` as a `print` error, and with the browser's print it escaped uncaught and left the print iframe in the document
 - FIX [870](https://github.com/MatthewHerbst/react-to-print/pull/870): A custom `print` function that throws synchronously, instead of returning a rejected promise, is now reported through `onPrintError` (or logged) like a rejection. Previously the error escaped uncaught
 - FIX [869](https://github.com/MatthewHerbst/react-to-print/pull/869): When `onBeforePrint` rejects and there is no `onPrintError`, the error is now logged (respecting `suppressErrors`). Previously printing silently did nothing
 - FIX [868](https://github.com/MatthewHerbst/react-to-print/pull/868): When a custom `print` function rejects and there is no `onPrintError`, the logged message now includes the rejection reason. Previously only a generic message was logged
