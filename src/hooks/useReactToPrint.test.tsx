@@ -123,6 +123,7 @@ describe("useReactToPrint", () => {
         const print = vi.fn(() => Promise.resolve());
         const onPrintError = vi.fn();
         const onBeforePrint = vi.fn(() => Promise.reject(new Error("nope")));
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
         const result = setup({ onBeforePrint, onPrintError, print });
 
@@ -131,6 +132,8 @@ describe("useReactToPrint", () => {
             await vi.runAllTimersAsync();
         });
 
+        // onPrintError takes over error reporting
+        expect(errorSpy).not.toHaveBeenCalled();
         expect(onPrintError).toHaveBeenCalledOnce();
         expect(onPrintError.mock.calls[0][0]).toBe("onBeforePrint");
         expect(onPrintError.mock.calls[0][1]).toBeInstanceOf(Error);
@@ -592,17 +595,47 @@ describe("useReactToPrint (additional paths)", () => {
         expect(print).toHaveBeenCalledOnce();
     });
 
-    it("does not print (or throw) when onBeforePrint rejects and there is no onPrintError", async () => {
+    it("logs the error, and does not print, when onBeforePrint rejects and there is no onPrintError", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const print = vi.fn(() => Promise.resolve());
-        const result = setup({ print, onBeforePrint: () => Promise.reject(new Error("no")) });
+        const error = new Error("no");
+        const result = setup({ print, onBeforePrint: () => Promise.reject(error) });
 
         await act(async () => {
             result.current.handlePrint();
             await vi.runAllTimersAsync();
         });
 
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onBeforePrint` function:", error]);
         expect(print).not.toHaveBeenCalled();
         expect(getPrintIframes()).toHaveLength(0);
+    });
+
+    it("logs a non-Error onBeforePrint rejection as-is", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        const result = setup({ print: vi.fn(() => Promise.resolve()), onBeforePrint: () => Promise.reject("not ready") });
+
+        await act(async () => {
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onBeforePrint` function:", "not ready"]);
+    });
+
+    it("does not log an onBeforePrint rejection when suppressErrors is set", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const print = vi.fn(() => Promise.resolve());
+        const result = setup({ print, onBeforePrint: () => Promise.reject(new Error("no")), suppressErrors: true });
+
+        await act(async () => {
+            result.current.handlePrint();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(errorSpy).not.toHaveBeenCalled();
+        expect(print).not.toHaveBeenCalled();
     });
 
     it("applies printIframeProps to the print iframe", async () => {

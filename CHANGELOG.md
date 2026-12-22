@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- FIX [869](https://github.com/MatthewHerbst/react-to-print/pull/869): When `onBeforePrint` rejects and there is no `onPrintError`, the error is now logged (respecting `suppressErrors`). Previously printing silently did nothing
 - FIX [868](https://github.com/MatthewHerbst/react-to-print/pull/868): When a custom `print` function rejects and there is no `onPrintError`, the logged message now includes the rejection reason. Previously only a generic message was logged
 - FIX [867](https://github.com/MatthewHerbst/react-to-print/pull/867): When a custom `print` function rejects, the print iframe is now removed (unless `preserveAfterPrint` is set), as it is after a successful print. Previously it stayed in the document until the next print
 - CHORE [866](https://github.com/MatthewHerbst/react-to-print/pull/866): Remove husky and lint-staged. The pre-commit hook only ran eslint on staged `src` files, which CI already checks on every PR
