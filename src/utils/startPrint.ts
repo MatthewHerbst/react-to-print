@@ -49,6 +49,9 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                 print(printWindow)
                     .then(handleAfterPrint)
                     .catch((error: unknown) => {
+                        // A failed print is still finished, so clean up as after a successful one
+                        removePrintIframe(printWindow, preserveAfterPrint);
+
                         if (onPrintError) {
                             onPrintError('print', getErrorFromUnknown(error));
                         } else {
