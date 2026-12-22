@@ -22,7 +22,7 @@
     "build": "npm run clean && tsc -p tsconfig.build.json && vite build",
     "clean": "rm -rf dist",
     "lint": "eslint ./src",
-    "prepare": "npm run lint && npm run build && husky install",
+    "prepare": "npm run lint && npm run build && husky",
     "start": "vite -c vite.config.dev.mts",
     "test": "vitest run",
     "test:watch": "vitest",
