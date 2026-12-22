@@ -41,8 +41,21 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
             printWindow.contentWindow.focus(); // Needed for IE 11
 
             function handleAfterPrint() {
-                onAfterPrint?.()
-                removePrintIframe(printWindow, preserveAfterPrint)
+                try {
+                    onAfterPrint?.();
+                } catch (error: unknown) {
+                    // Printing itself succeeded, so this must not reach the custom `print` path's
+                    // `.catch` below. `onPrintError` has no `onAfterPrint` location, so log it.
+                    // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
+                    // with "Unknown Error"
+                    logMessages({
+                        messages: ["An error was thrown by the specified `onAfterPrint` function:", error],
+                        suppressErrors,
+                    });
+                }
+
+                // Clean up even if `onAfterPrint` threw
+                removePrintIframe(printWindow, preserveAfterPrint);
             }
 
             if (print) {
