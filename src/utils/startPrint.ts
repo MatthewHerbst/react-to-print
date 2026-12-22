@@ -56,7 +56,8 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                             onPrintError('print', getErrorFromUnknown(error));
                         } else {
                             logMessages({
-                                // Log the rejection as-is: `getErrorFromUnknown` would replace a non-Error value with "Unknown Error"
+                                // Log the rejection as-is: `getErrorFromUnknown` would replace a
+                                // non-Error value with "Unknown Error"
                                 messages: ["An error was thrown by the specified `print` function:", error],
                                 suppressErrors,
                             });
