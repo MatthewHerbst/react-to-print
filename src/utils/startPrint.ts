@@ -40,18 +40,28 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
         if (printWindow.contentWindow) {
             printWindow.contentWindow.focus(); // Needed for IE 11
 
+            function logAfterPrintError(error: unknown) {
+                // Printing itself succeeded, so this must not reach the custom `print` path's
+                // `.catch` below. `onPrintError` has no `onAfterPrint` location, so log it.
+                // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
+                // with "Unknown Error"
+                logMessages({
+                    messages: ["An error was thrown by the specified `onAfterPrint` function:", error],
+                    suppressErrors,
+                });
+            }
+
             function handleAfterPrint() {
                 try {
-                    onAfterPrint?.();
+                    // `onAfterPrint` is typed `() => void`, but an async function is assignable to
+                    // that type, so it can return a promise. Log its rejection like a throw,
+                    // instead of leaving it unhandled. Cleanup below does not wait for it.
+                    // `Promise.resolve` also adopts a non-native thenable, and passes any other
+                    // return value through as a fulfilled promise.
+                    const result: unknown = onAfterPrint?.();
+                    void Promise.resolve(result).catch(logAfterPrintError);
                 } catch (error: unknown) {
-                    // Printing itself succeeded, so this must not reach the custom `print` path's
-                    // `.catch` below. `onPrintError` has no `onAfterPrint` location, so log it.
-                    // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
-                    // with "Unknown Error"
-                    logMessages({
-                        messages: ["An error was thrown by the specified `onAfterPrint` function:", error],
-                        suppressErrors,
-                    });
+                    logAfterPrintError(error);
                 }
 
                 // Clean up even if `onAfterPrint` threw
