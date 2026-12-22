@@ -325,9 +325,60 @@ describe("startPrint", () => {
 
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `print` function:", error]);
         });
+
+        it("reports an onAfterPrint throw as an onAfterPrint error, not a print error, and removes the iframe", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("onAfterPrint failed");
+            const onPrintError = vi.fn();
+
+            startPrint(iframe, {
+                print: () => Promise.resolve(),
+                onAfterPrint: () => { throw error; },
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", error]);
+            expect(iframe.isConnected).toBe(false);
+        });
     });
 
     describe("native print", () => {
+        it("logs an onAfterPrint throw and still removes the iframe", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("onAfterPrint failed");
+
+            startPrint(iframe, {
+                onAfterPrint: () => { throw error; },
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", error]);
+            expect(iframe.isConnected).toBe(false);
+        });
+
+        it("logs nothing for an onAfterPrint throw when suppressErrors is set", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                onAfterPrint: () => { throw new Error("onAfterPrint failed"); },
+                printDelay: 0,
+                suppressErrors: true,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(iframe.isConnected).toBe(false);
+        });
+
         it("calls contentWindow.print, then onAfterPrint, then removes the iframe", async () => {
             const { iframe, contentWindow } = mountPrintIframe();
             const order: string[] = [];
