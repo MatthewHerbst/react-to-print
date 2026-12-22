@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPrintData } from "./getPrintData";
-import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
 
 function makeContent(html: string): HTMLDivElement {
     const node = document.createElement("div");
@@ -20,7 +19,7 @@ describe("getPrintData", () => {
     });
 
     it("returns undefined when there is no content node", () => {
-        const result = getPrintData(undefined, {} as UseReactToPrintOptions);
+        const result = getPrintData(undefined, {});
         expect(result).toBeUndefined();
     });
 

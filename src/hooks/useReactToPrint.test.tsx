@@ -2,9 +2,6 @@ import React, { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook } from "@testing-library/react";
 
-// Keep an explicit reference so the classic JSX runtime (eslint `react/react-in-jsx-scope`) is satisfied
-void React;
-
 import { useReactToPrint } from "./useReactToPrint";
 import { DEFAULT_PRINT_WINDOW_ID } from "../consts";
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
@@ -69,11 +66,7 @@ describe("useReactToPrint", () => {
     });
 
     it("calls the custom print function and then onAfterPrint", async () => {
-        const print = vi.fn((target: HTMLIFrameElement) => {
-            // Reference the param so its type is captured and the call signature is `(HTMLIFrameElement)`
-            void target;
-            return Promise.resolve();
-        });
+        const print = vi.fn<(target: HTMLIFrameElement) => Promise<void>>(() => Promise.resolve());
         const onAfterPrint = vi.fn();
 
         const result = setup({ print, onAfterPrint });
