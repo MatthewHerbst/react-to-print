@@ -5,6 +5,12 @@ import { defineConfig, devices } from "@playwright/test";
 const FIXTURE_PORT = 5174;
 const EXAMPLES_PORT = 5175;
 
+const BROWSERS = [
+    { name: "chromium", device: "Desktop Chrome" },
+    { name: "firefox", device: "Desktop Firefox" },
+    { name: "webkit", device: "Desktop Safari" },
+] as const;
+
 export default defineConfig({
     testDir: "./e2e",
     fullyParallel: true,
@@ -16,18 +22,19 @@ export default defineConfig({
     use: {
         trace: "on-first-retry",
     },
-    projects: [
+    // Every suite runs in each engine: Chromium, Firefox, and WebKit (the engine behind Safari)
+    projects: BROWSERS.flatMap(({ name: browser, device }) => [
         {
-            name: "fixture",
+            name: `fixture-${browser}`,
             testMatch: "print.spec.ts",
-            use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${FIXTURE_PORT}` },
+            use: { ...devices[device], baseURL: `http://localhost:${FIXTURE_PORT}` },
         },
         {
-            name: "examples",
+            name: `examples-${browser}`,
             testMatch: "examples/**/*.spec.ts",
-            use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${EXAMPLES_PORT}` },
+            use: { ...devices[device], baseURL: `http://localhost:${EXAMPLES_PORT}` },
         },
-    ],
+    ]),
     webServer: [
         {
             command: `vite -c e2e/vite.config.mts --port ${FIXTURE_PORT} --strictPort`,

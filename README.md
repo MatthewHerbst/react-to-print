@@ -520,7 +520,7 @@ Set the container to `overflow: visible; height: fit-content` when printing, can
 
 - `npm test` — run the unit/integration tests (Vitest + jsdom)
 - `npm run test:watch` — run the unit tests in watch mode
-- `npm run test:e2e` — run the real-browser tests (Playwright). The first run requires the browser binaries: `npx playwright install chromium`
+- `npm run test:e2e` — run the real-browser tests (Playwright) in Chromium, Firefox, and WebKit (the engine behind Safari). The first run requires the browser binaries: `npx playwright install chromium firefox webkit`. To run one browser, add `-- --project="*-firefox"` (or `chromium`, `webkit`)
 - `npm run typecheck` — type-check the library, tests, examples, and e2e suite
 - `npm run check:dist` — after `npm run build`, check the built package the way consumers see it (exports, external React, types, published files)
 
