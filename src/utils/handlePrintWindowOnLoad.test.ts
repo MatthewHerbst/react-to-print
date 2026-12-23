@@ -545,6 +545,24 @@ describe("handlePrintWindowOnLoad", () => {
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
+        it("logs the video's MediaError when its error event fires", () => {
+            const { domDoc } = run("<video src='https://example.com/v.mp4'></video>");
+            const video = domDoc.querySelector("video")!;
+            const mediaError = { code: 4, message: "" };
+            Object.defineProperty(video, "error", { value: mediaError });
+
+            dispatch(video, "error");
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toEqual([
+                expect.stringContaining("was unable to load a resource"),
+                "Error loading video",
+                video,
+                "Error",
+                mediaError,
+            ]);
+        });
+
         it("counts a video that already has a frame loaded (readyState >= 2) immediately", () => {
             const content = makeContent("<video src='https://example.com/v.mp4'></video>");
             const iframe = mountIframe();

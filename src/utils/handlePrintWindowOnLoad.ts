@@ -253,8 +253,10 @@ export function handlePrintWindowOnLoad(
 
                     // TODO: why do `onabort` and `onstalled` seem to fire all the time even if there is no issue?
                     // videoNode.onabort = () => markLoaded(videoNode, ["Loading video aborted", videoNode], suppressErrors);
-                    videoNode.onerror = (_event, _source, _lineno, _colno, error) => {
-                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", error])
+                    // A media element's `error` event carries no error. The details are on the
+                    // element's `error` property (a `MediaError`)
+                    videoNode.onerror = () => {
+                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
                     };
                     // videoNode.onemptied = () => markLoaded(videoNode, ["Loading video emptied, skipping", videoNode]);
                     videoNode.onstalled = () => {
