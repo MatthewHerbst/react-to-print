@@ -126,6 +126,12 @@ export function useReactToPrint({
                         try {
                             beginPrint();
                         } catch (error: unknown) {
+                            // TODO (next major version): give `onPrintError` its own location for
+                            // these errors (for example `"content"`), since neither
+                            // `"onBeforePrint"` nor `"print"` (the custom `print` function
+                            // rejected) describes them. Export the location type, and report the
+                            // path without `onBeforePrint`, which currently throws to the caller,
+                            // the same way. Adding a location is a breaking type change.
                             reportError(error, "An error was thrown while preparing the content to print, after `onBeforePrint` resolved:");
                         }
                     },
