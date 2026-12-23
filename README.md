@@ -521,6 +521,7 @@ Set the container to `overflow: visible; height: fit-content` when printing, can
 - `npm test` — run the unit/integration tests (Vitest + jsdom)
 - `npm run test:watch` — run the unit tests in watch mode
 - `npm run test:e2e` — run the real-browser tests (Playwright). The first run requires the browser binaries: `npx playwright install chromium`
+  - The test servers use ports 5174 and 5175. Set `E2E_FIXTURE_PORT` and `E2E_EXAMPLES_PORT` to use others, for example to run the suite from two checkouts at once: outside CI, a run reuses any server already on its ports
 - `npm run typecheck` — type-check the library, tests, examples, and e2e suite
 - `npm run check:dist` — after `npm run build`, check the built package the way consumers see it (exports, external React, types, published files)
 
