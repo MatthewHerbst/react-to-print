@@ -4,6 +4,7 @@ import {Font} from "../types/font";
 import type {UseReactToPrintOptions} from "../types/UseReactToPrintOptions";
 import { cloneShadowRoots, copyAdoptedStyleSheets } from "./clone";
 import { getErrorFromUnknown } from "./getErrorMessage";
+import { querySelectorAllIncludingSelf } from "./querySelectorAllIncludingSelf";
 
 export interface HandlePrintWindowOnLoadData {
     /** The content. */
@@ -11,13 +12,13 @@ export interface HandlePrintWindowOnLoadData {
     /** The cloned content. This will be inserted into the print iframe */
     clonedContentNode: Node;
     /** Cloned image nodes. Used for pre-loading */
-    clonedImgNodes: never[] | NodeListOf<HTMLImageElement>;
+    clonedImgNodes: HTMLImageElement[];
     /** Clones video nodes. User for pre-loading */
-    clonedVideoNodes: never[] | NodeListOf<HTMLVideoElement>;
+    clonedVideoNodes: HTMLVideoElement[];
     /** The total number of resources to load. Printing will start once all have been loaded */
     numResourcesToLoad: number;
     /** The original canvas nodes. Used to apply paints not copied when cloning the nodes */
-    originalCanvasNodes: never[] | NodeListOf<HTMLCanvasElement>;
+    originalCanvasNodes: HTMLCanvasElement[];
 };
 
 const DEFAULT_PAGE_STYLE = `
@@ -265,13 +266,9 @@ export function handlePrintWindowOnLoad(
 
         // Copy select states. Without this, the first select option is printed, regardless of
         // selection state
-        const selectSelector = 'select';
-        // Content may be a `Text` node, which has no descendants to query (see `getPrintData` for
-        // why other node types are not supported)
-        const originalSelects = contentNode.nodeType === Node.ELEMENT_NODE
-            ? (contentNode as Element).querySelectorAll(selectSelector)
-            : [];
-        const copiedSelects = domDoc.querySelectorAll(selectSelector);
+        // Include the content's root node, which may itself be a `<select>`
+        const originalSelects = querySelectorAllIncludingSelf(contentNode, "select");
+        const copiedSelects = domDoc.querySelectorAll("select");
         for (let i = 0; i < originalSelects.length; i++) {
             copiedSelects[i].value = originalSelects[i].value;
         }
