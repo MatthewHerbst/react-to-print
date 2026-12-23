@@ -52,6 +52,31 @@ test("prints a Text node returned by the content callback", async ({ page }) => 
     expect(snapshot.bodyText).toBe("Printable text node");
 });
 
+test("prints the painting of a <canvas> that is the content's root node", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-canvas-root-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    // `cloneNode` does not copy a canvas's painting, so it must be redrawn into the print iframe
+    expect(snapshot.canvasPixels).toEqual([[200, 0, 0, 255]]);
+});
+
+test("prints the selected option of a <select> that is the content's root node", async ({ page }) => {
+    await page.locator("#root-select").selectOption("third");
+    await capture.clickPrint(page.locator("#print-select-root-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    // `cloneNode` does not copy the selection, so it must be copied into the print iframe
+    expect(snapshot.form.select).toBe("third");
+});
+
+test("with copyShadowRoots, copies the shadow root of a shadow host that is the content's root node", async ({ page }) => {
+    await capture.clickPrint(page.locator("#print-shadow-host-root-button"));
+
+    const [snapshot] = await waitForPrints(page, 1);
+    expect(snapshot.shadowRootTexts).toEqual(["Shadow content"]);
+    expect(snapshot.shadowContentStyles).toEqual([expect.objectContaining({ color: "rgb(70, 80, 90)" })]);
+});
+
 test("copies global <style> rules into the print iframe", async ({ page }) => {
     await capture.clickPrint(page.locator("#print-button"));
 
