@@ -92,21 +92,58 @@ export function useReactToPrint({
         // TODO: At this point we should remove `onBeforePrint` completely and just have consumers
         // call the print function when they are ready. 
         if (onBeforePrint) {
-            onBeforePrint()
-                .then(() => {
-                    beginPrint();
-                })
-                .catch((error: unknown) => {
-                    if (onPrintError) {
+            /**
+             * Passes an error to `onPrintError` as an `onBeforePrint` error, or logs it with
+             * `message` when there is no `onPrintError`. An error thrown by `onPrintError` itself
+             * is logged rather than left to become an unhandled rejection.
+             */
+            function reportError(error: unknown, message: string) {
+                if (onPrintError) {
+                    try {
                         onPrintError("onBeforePrint", getErrorFromUnknown(error));
-                    } else {
-                        // Log the rejection as-is: `getErrorFromUnknown` would replace a non-Error
-                        // value with "Unknown Error"
+                    } catch (onPrintErrorError: unknown) {
                         logMessages({
-                            messages: ["An error was thrown by the specified `onBeforePrint` function:", error],
+                            messages: ["An error was thrown by the specified `onPrintError` function:", onPrintErrorError],
                             suppressErrors,
                         });
                     }
+                } else {
+                    // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
+                    // with "Unknown Error"
+                    logMessages({ messages: [message, error], suppressErrors });
+                }
+            }
+
+            // `onBeforePrint`'s own rejection is handled in `then`'s second argument, and an error
+            // thrown by `beginPrint` (for example by the optional-content callback) in the first,
+            // so each is logged with an accurate message. `onPrintError` has no location for a
+            // `beginPrint` error, and adding one would be a breaking type change, so it keeps
+            // receiving those as `onBeforePrint` errors, as it always has. The final `.catch` is a
+            // safety net, so nothing unexpected becomes an unhandled rejection.
+            onBeforePrint()
+                .then(
+                    () => {
+                        try {
+                            beginPrint();
+                        } catch (error: unknown) {
+                            // TODO (next major version): give `onPrintError` its own location for
+                            // these errors (for example `"content"`), since neither
+                            // `"onBeforePrint"` nor `"print"` (the custom `print` function
+                            // rejected) describes them. Export the location type, and report the
+                            // path without `onBeforePrint`, which currently throws to the caller,
+                            // the same way. Adding a location is a breaking type change.
+                            reportError(error, "An error was thrown while preparing the content to print, after `onBeforePrint` resolved:");
+                        }
+                    },
+                    (error: unknown) => {
+                        reportError(error, "An error was thrown by the specified `onBeforePrint` function:");
+                    },
+                )
+                .catch((error: unknown) => {
+                    logMessages({
+                        messages: ["An unexpected error occurred while printing. This is possibly an error with `react-to-print`. Please file an issue: https://github.com/MatthewHerbst/react-to-print/issues/", error],
+                        suppressErrors,
+                    });
                 });
         } else {
             beginPrint();
