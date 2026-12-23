@@ -92,27 +92,51 @@ export function useReactToPrint({
         // TODO: At this point we should remove `onBeforePrint` completely and just have consumers
         // call the print function when they are ready. 
         if (onBeforePrint) {
-            // Handle the rejection in `then`'s second argument, not a `.catch` after it, so only
-            // `onBeforePrint`'s own rejection is reported as an `onBeforePrint` error. An error
-            // thrown by `beginPrint` (for example by the optional-content callback) is not one,
-            // so it propagates, as it does when there is no `onBeforePrint`.
-            onBeforePrint().then(
-                () => {
-                    beginPrint();
-                },
-                (error: unknown) => {
-                    if (onPrintError) {
-                        onPrintError("onBeforePrint", getErrorFromUnknown(error));
-                    } else {
-                        // Log the rejection as-is: `getErrorFromUnknown` would replace a non-Error
-                        // value with "Unknown Error"
-                        logMessages({
-                            messages: ["An error was thrown by the specified `onBeforePrint` function:", error],
-                            suppressErrors,
-                        });
-                    }
-                },
-            );
+            // `onBeforePrint`'s own rejection is handled in `then`'s second argument, and an error
+            // thrown by `beginPrint` (for example by the optional-content callback) in the first,
+            // so each is logged with an accurate message. The final `.catch` is for an error thrown
+            // synchronously by `onPrintError` itself while handling either, which would otherwise
+            // become an unhandled rejection.
+            onBeforePrint()
+                .then(
+                    () => {
+                        try {
+                            beginPrint();
+                        } catch (error: unknown) {
+                            if (onPrintError) {
+                                // `onPrintError` has no location for this, and adding one would
+                                // be a breaking type change, so it keeps receiving these errors
+                                // as `onBeforePrint` errors, as it always has
+                                onPrintError("onBeforePrint", getErrorFromUnknown(error));
+                            } else {
+                                // Log the error as-is: `getErrorFromUnknown` would replace a
+                                // non-Error value with "Unknown Error"
+                                logMessages({
+                                    messages: ["An error was thrown while preparing the content to print, after `onBeforePrint` resolved:", error],
+                                    suppressErrors,
+                                });
+                            }
+                        }
+                    },
+                    (error: unknown) => {
+                        if (onPrintError) {
+                            onPrintError("onBeforePrint", getErrorFromUnknown(error));
+                        } else {
+                            // Log the rejection as-is: `getErrorFromUnknown` would replace a
+                            // non-Error value with "Unknown Error"
+                            logMessages({
+                                messages: ["An error was thrown by the specified `onBeforePrint` function:", error],
+                                suppressErrors,
+                            });
+                        }
+                    },
+                )
+                .catch((error: unknown) => {
+                    logMessages({
+                        messages: ["An error was thrown by the specified `onPrintError` function:", error],
+                        suppressErrors,
+                    });
+                });
         } else {
             beginPrint();
         }
