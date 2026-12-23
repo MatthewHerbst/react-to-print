@@ -134,14 +134,10 @@ export function useReactToPrint({
                     },
                 )
                 .catch((error: unknown) => {
-                    try {
-                        logMessages({
-                            messages: ["An unexpected error occurred while printing. This is possibly an error with `react-to-print`. Please file an issue: https://github.com/MatthewHerbst/react-to-print/issues/", error],
-                            suppressErrors,
-                        });
-                    } catch {
-                        // Logging itself failed, so there is nowhere left to report the error
-                    }
+                    logMessages({
+                        messages: ["An unexpected error occurred while printing. This is possibly an error with `react-to-print`. Please file an issue: https://github.com/MatthewHerbst/react-to-print/issues/", error],
+                        suppressErrors,
+                    });
                 });
         } else {
             beginPrint();

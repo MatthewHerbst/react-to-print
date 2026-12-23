@@ -753,18 +753,6 @@ describe("useReactToPrint (additional paths)", () => {
         expect(errorSpy).toHaveBeenLastCalledWith([expect.stringContaining("An unexpected error occurred while printing."), loggerError]);
     });
 
-    it("does not leave an unhandled rejection even when every log attempt throws", async () => {
-        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => { throw new Error("console.error failed"); });
-        const result = setup({ print: vi.fn(() => Promise.resolve()), onBeforePrint: () => Promise.reject(new Error("not ready")) });
-
-        await act(async () => {
-            result.current.handlePrint();
-            await vi.runAllTimersAsync();
-        });
-
-        expect(errorSpy).toHaveBeenCalledTimes(2);
-    });
-
     it("lets an error from the optional-content callback reach the caller when there is no onBeforePrint", () => {
         const onPrintError = vi.fn();
         const error = new Error("content failed");
