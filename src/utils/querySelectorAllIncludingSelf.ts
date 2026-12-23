@@ -21,6 +21,8 @@ export function querySelectorAllIncludingSelf<K extends keyof HTMLElementTagName
     const element = node as Element;
     const descendants = Array.from(element.querySelectorAll(selector));
 
+    // When `element` matches, its descendants rarely do as well, but they can: a `<canvas>`'s
+    // fallback content may contain another `<canvas>`, for example
     return element.matches(selector)
         ? [element as HTMLElementTagNameMap[K], ...descendants]
         : descendants;
