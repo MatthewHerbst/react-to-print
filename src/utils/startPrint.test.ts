@@ -344,6 +344,27 @@ describe("startPrint", () => {
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", error]);
             expect(iframe.isConnected).toBe(false);
         });
+
+        it("logs an async onAfterPrint rejection as an onAfterPrint error, not a print error", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("onAfterPrint failed");
+            const onPrintError = vi.fn();
+
+            startPrint(iframe, {
+                print: () => Promise.resolve(),
+                // Consumers can pass a promise-returning `onAfterPrint`, despite its `() => void` type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onAfterPrint: () => Promise.reject(error),
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).not.toHaveBeenCalled();
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", error]);
+            expect(iframe.isConnected).toBe(false);
+        });
     });
 
     describe("native print", () => {
@@ -360,6 +381,82 @@ describe("startPrint", () => {
             await vi.advanceTimersByTimeAsync(0);
 
             expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", error]);
+            expect(iframe.isConnected).toBe(false);
+        });
+
+        it("logs an async onAfterPrint rejection, and removes the iframe without waiting for it", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const error = new Error("onAfterPrint failed");
+            let rejectAfterPrint: (reason: unknown) => void = () => undefined;
+
+            startPrint(iframe, {
+                // Consumers can pass a promise-returning `onAfterPrint`, despite its `() => void` type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onAfterPrint: () => new Promise<void>((_resolve, reject) => { rejectAfterPrint = reject; }),
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            // The iframe is removed while `onAfterPrint`'s promise is still pending
+            expect(iframe.isConnected).toBe(false);
+            expect(errorSpy).not.toHaveBeenCalled();
+
+            rejectAfterPrint(error);
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", error]);
+        });
+
+        it("logs nothing for an async onAfterPrint that fulfills", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                // Consumers can pass a promise-returning `onAfterPrint`, despite its `() => void` type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onAfterPrint: () => Promise.resolve(),
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
+            expect(iframe.isConnected).toBe(false);
+        });
+
+        it("logs a non-Error rejection from an async onAfterPrint as-is", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                // Consumers can pass a promise-returning `onAfterPrint`, despite its `() => void` type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onAfterPrint: () => Promise.reject("not an Error"), // eslint-disable-line @typescript-eslint/prefer-promise-reject-errors
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onAfterPrint` function:", "not an Error"]);
+        });
+
+        it("logs nothing for an async onAfterPrint rejection when suppressErrors is set", async () => {
+            const { iframe, contentWindow } = mountPrintIframe();
+            stubNativePrint(contentWindow);
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+            startPrint(iframe, {
+                // Consumers can pass a promise-returning `onAfterPrint`, despite its `() => void` type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onAfterPrint: () => Promise.reject(new Error("onAfterPrint failed")),
+                printDelay: 0,
+                suppressErrors: true,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(errorSpy).not.toHaveBeenCalled();
             expect(iframe.isConnected).toBe(false);
         });
 
