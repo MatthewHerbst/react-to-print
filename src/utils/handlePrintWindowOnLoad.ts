@@ -240,15 +240,23 @@ export function handlePrintWindowOnLoad(
                 } else if (!videoNode.src) {
                     // There are scenarios where `src` can be empty, for example with lazy loading.
                     markLoaded(videoNode, ["Error loading video, `src` is empty", videoNode]);
-                } else{
+                } else if (videoNode.error) {
+                    // The clone starts loading as soon as it is created, before it is in the print
+                    // iframe. If that has already failed, its `error` event has fired with no
+                    // listener, and Firefox does not retry when the clone moves into the iframe,
+                    // so waiting for an event would block printing forever
+                    markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
+                } else {
                     videoNode.onloadeddata = () => {
                         markLoaded(videoNode)
                     };
 
                     // TODO: why do `onabort` and `onstalled` seem to fire all the time even if there is no issue?
                     // videoNode.onabort = () => markLoaded(videoNode, ["Loading video aborted", videoNode], suppressErrors);
-                    videoNode.onerror = (_event, _source, _lineno, _colno, error) => {
-                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", error])
+                    // A media element's `error` event carries no error. The details are on the
+                    // element's `error` property (a `MediaError`)
+                    videoNode.onerror = () => {
+                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
                     };
                     // videoNode.onemptied = () => markLoaded(videoNode, ["Loading video emptied, skipping", videoNode]);
                     videoNode.onstalled = () => {
