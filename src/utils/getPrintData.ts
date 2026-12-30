@@ -40,8 +40,8 @@ export function getPrintData(
     // when the listeners that wait for it are attached. When the last `<source>` fails, the browser
     // fires `error` on that `<source>` and nothing on the video, so that event must be listened for
     // now, in the same task as the cloning, or a video that fails quickly would never be counted.
-    // The video's own state can't tell us instead: during loading, Chromium can report
-    // `NETWORK_NO_SOURCE` and a failed `currentSrc` while it is still trying the next `<source>`
+    // The video's own state can't be used to tell instead: browsers differ in what `networkState`
+    // and `currentSrc` report while they move from one `<source>` to the next
     const clonedVideoNodesWithFailedSources = new Set<HTMLVideoElement>();
     clonedVideoNodes.forEach((videoNode) => {
         const sourceNodes = getVideoSourceNodes(videoNode);

@@ -263,15 +263,16 @@ export function handlePrintWindowOnLoad(
                 } else if (videoNode.error) {
                     // The clone starts loading as soon as it is created, before it is in the print
                     // iframe. If that has already failed, its `error` event has fired with no
-                    // listener, and Firefox does not retry when the clone moves into the iframe,
-                    // so waiting for an event would block printing forever
+                    // listener. Browsers are not required to try again when the clone moves into
+                    // the iframe, and some do not, so waiting for an event could block printing
+                    // forever
                     markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
                 } else if (clonedVideoNodesWithFailedSources.has(videoNode)) {
                     // Every `<source>` was already tried and failed, before there was a listener
-                    // here. See `getPrintData`. Chromium tries the sources again once the clone is
-                    // in the print iframe, so there a source that failed only briefly could still
-                    // load. Firefox and WebKit do not try again, and fire no more events, so waiting
-                    // would block printing forever
+                    // here. See `getPrintData`. Browsers are not required to try the sources again
+                    // when the clone moves into the print iframe, and some do not, so waiting for
+                    // an event could block printing forever. In a browser that does try again, a
+                    // source that failed only briefly could still load, but it is counted as failed
                     markLoaded(videoNode, allSourcesFailedMessages);
                 } else {
                     if (sourceNodes.length > 0) {
