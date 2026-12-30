@@ -40,29 +40,23 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
         if (printWindow.contentWindow) {
             printWindow.contentWindow.focus(); // Needed for IE 11
 
-            function logAfterPrintError(error: unknown) {
-                // Printing itself succeeded, so this must not reach the custom `print` path's
-                // `.catch` below. `onPrintError` has no `onAfterPrint` location, so log it.
-                // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
-                // with "Unknown Error"
-                logMessages({
-                    messages: ["An error was thrown by the specified `onAfterPrint` function:", error],
-                    suppressErrors,
-                });
-            }
-
             function handleAfterPrint() {
-                try {
-                    // `onAfterPrint` is typed `() => void`, but an async function is assignable to
-                    // that type, so it can return a promise. Log its rejection like a throw,
-                    // instead of leaving it unhandled. Cleanup below does not wait for it.
-                    // `Promise.resolve` also adopts a non-native thenable, and passes any other
-                    // return value through as a fulfilled promise.
-                    const result: unknown = onAfterPrint?.();
-                    Promise.resolve(result).catch(logAfterPrintError);
-                } catch (error: unknown) {
-                    logAfterPrintError(error);
-                }
+                // Run `onAfterPrint` inside a promise, so a synchronous throw and the rejection of
+                // a returned promise (`onAfterPrint` is typed `() => void`, but an async function
+                // is assignable to that type) are both handled by the one `.catch`. Printing
+                // itself succeeded, so neither may reach the custom `print` path's `.catch` below,
+                // and `onPrintError` has no `onAfterPrint` location, so log it. Cleanup below does
+                // not wait for the promise.
+                new Promise<void>((resolve) => {
+                    resolve(onAfterPrint?.());
+                }).catch((error: unknown) => {
+                    // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
+                    // with "Unknown Error"
+                    logMessages({
+                        messages: ["An error was thrown by the specified `onAfterPrint` function:", error],
+                        suppressErrors,
+                    });
+                });
 
                 // Clean up even if `onAfterPrint` threw
                 removePrintIframe(printWindow, preserveAfterPrint);
