@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cloneShadowRoots, copyAdoptedStyleSheets } from "./clone";
 
 /**
- * `cloneShadowRoots` walks the descendants of the nodes it is given (the TreeWalker starts at the
- * first child), so shadow hosts must be nested inside the passed root - mirroring real usage where
- * the root is the print container and hosts live within it. These helpers build that shape.
+ * Most tests nest the shadow host inside the passed root, mirroring the common case where the root
+ * is the print container and hosts live within it. These helpers build that shape. The root itself
+ * may also be a host, which has its own test.
  */
 function makeSourceWithShadowHost(shadowInnerHTML: string): {
     root: HTMLDivElement;
@@ -24,6 +24,16 @@ function makeTargetClone(sourceRoot: HTMLElement): HTMLElement {
 }
 
 describe("cloneShadowRoots", () => {
+    it("copies the shadow root of a root node that is itself a shadow host", () => {
+        const host = document.createElement("div");
+        host.attachShadow({ mode: "open" }).innerHTML = "<span>root host content</span>";
+        const target = host.cloneNode(true) as HTMLElement;
+
+        cloneShadowRoots(host, target, false);
+
+        expect(target.shadowRoot?.innerHTML).toBe("<span>root host content</span>");
+    });
+
     it("copies shadow root content from source to target", () => {
         const { root } = makeSourceWithShadowHost("<span>shadow content</span>");
         const target = makeTargetClone(root);

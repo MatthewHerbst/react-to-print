@@ -64,8 +64,18 @@ export function copyAdoptedStyleSheets(
     targetRoot.adoptedStyleSheets = reconstructedSheets;
 }
 
-function collectElements(root: HTMLElement): HTMLElement[] {
+/**
+ * Returns `root`, when it is an element, followed by its descendant elements in document order.
+ * The content's root node may itself be a shadow host. A `ShadowRoot` passed in by the recursive
+ * call is not an element, so only its descendants are returned
+ */
+function collectElements(root: Node): HTMLElement[] {
     const elements: HTMLElement[] = [];
+    if (root.nodeType === Node.ELEMENT_NODE) {
+        elements.push(root as HTMLElement);
+    }
+
+    // `nextNode()` starts at the first descendant: a TreeWalker never returns its own root
     const walker: TreeWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, null);
 
     let element: Node | null = walker.nextNode();
@@ -79,8 +89,8 @@ function collectElements(root: HTMLElement): HTMLElement[] {
 
 export function cloneShadowRoots(sourceNode: Node, targetNode: Node, suppressErrors: boolean): void {
 
-    const sourceElements = collectElements(sourceNode as HTMLElement);
-    const targetElements = collectElements(targetNode as HTMLElement);
+    const sourceElements = collectElements(sourceNode);
+    const targetElements = collectElements(targetNode);
 
     if (sourceElements.length !== targetElements.length) {
         logMessages({

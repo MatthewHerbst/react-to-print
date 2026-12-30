@@ -2,6 +2,7 @@ import type { UseReactToPrintHookContent } from "../types/UseReactToPrintHookCon
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
 import { getContentNode } from "./getContentNode";
 import type { HandlePrintWindowOnLoadData } from "./handlePrintWindowOnLoad";
+import { querySelectorAllIncludingSelf } from "./querySelectorAllIncludingSelf";
 
 /** Returns `undefined` if there is nothing to print */
 export function getPrintData(
@@ -30,13 +31,9 @@ export function getPrintData(
     const clonedContentNode = contentNode.cloneNode(true);
 
     const globalLinkNodes = document.querySelectorAll("link[rel~='stylesheet'], link[as='style']");
-    // Content may be a `Text` node, which has no descendants to query. Other nodes that support
-    // `querySelectorAll` (`Document`, `DocumentFragment`) are not valid content: the clone is
-    // appended to the print iframe's body, which throws for a `Document`, and empties a
-    // `DocumentFragment` (its children are moved), leaving later steps nothing to walk
-    const isElement = contentNode.nodeType === Node.ELEMENT_NODE;
-    const clonedImgNodes = isElement ? (clonedContentNode as Element).querySelectorAll("img") : [];
-    const clonedVideoNodes = isElement ? (clonedContentNode as Element).querySelectorAll("video") : [];
+    // Include the content's root node, which may itself be an `<img>` or `<video>`
+    const clonedImgNodes = querySelectorAllIncludingSelf(clonedContentNode, "img");
+    const clonedVideoNodes = querySelectorAllIncludingSelf(clonedContentNode, "video");
 
     const numFonts = fonts ? fonts.length : 0;
 
@@ -52,6 +49,6 @@ export function getPrintData(
         clonedImgNodes,
         clonedVideoNodes,
         numResourcesToLoad,
-        originalCanvasNodes: isElement ? (contentNode as Element).querySelectorAll("canvas") : [],
+        originalCanvasNodes: querySelectorAllIncludingSelf(contentNode, "canvas"),
     };
 }
