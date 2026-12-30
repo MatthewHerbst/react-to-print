@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- FIX [877](https://github.com/MatthewHerbst/react-to-print/pull/877): An `onAfterPrint` that returns a rejected promise (for example an `async` function that throws) is now logged as an `onAfterPrint` error (respecting `suppressErrors`), like a synchronous throw. Previously the rejection was unhandled. The print iframe is still removed without waiting for the promise
 - CHORE [876](https://github.com/MatthewHerbst/react-to-print/pull/876): Run the e2e tests in Firefox and WebKit (the engine behind Safari) as well as Chromium, locally and in CI (one CI job per browser). No change to the published package
 - FIX [875](https://github.com/MatthewHerbst/react-to-print/pull/875): A `<video>` (without a `poster`) whose source had already failed to load by the time the print iframe loaded no longer hangs printing forever. Seen in Firefox, where a fast-failing video fires its only `error` event before the library listens for it. It is now logged and counted as errored, like other failed resources. A video's load error is now also logged with its `MediaError`; previously the logged error was always `undefined`
 - CHORE [874](https://github.com/MatthewHerbst/react-to-print/pull/874): The e2e test servers' ports (5174 and 5175) can be overridden with `E2E_FIXTURE_PORT` and `E2E_EXAMPLES_PORT`, so the suite can run from more than one checkout at once. No change to the published package
