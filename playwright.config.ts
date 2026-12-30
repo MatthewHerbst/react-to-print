@@ -28,6 +28,12 @@ if (FIXTURE_PORT === EXAMPLES_PORT) {
     throw new Error(`E2E_FIXTURE_PORT and E2E_EXAMPLES_PORT must differ, both are ${FIXTURE_PORT}`);
 }
 
+const BROWSERS = [
+    { name: "chromium", device: "Desktop Chrome" },
+    { name: "firefox", device: "Desktop Firefox" },
+    { name: "webkit", device: "Desktop Safari" },
+] as const;
+
 export default defineConfig({
     testDir: "./e2e",
     fullyParallel: true,
@@ -39,18 +45,19 @@ export default defineConfig({
     use: {
         trace: "on-first-retry",
     },
-    projects: [
+    // Every suite runs in each engine: Chromium, Firefox, and WebKit (the engine behind Safari)
+    projects: BROWSERS.flatMap(({ name: browser, device }) => [
         {
-            name: "fixture",
+            name: `fixture-${browser}`,
             testMatch: "print.spec.ts",
-            use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${FIXTURE_PORT}` },
+            use: { ...devices[device], baseURL: `http://localhost:${FIXTURE_PORT}` },
         },
         {
-            name: "examples",
+            name: `examples-${browser}`,
             testMatch: "examples/**/*.spec.ts",
-            use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${EXAMPLES_PORT}` },
+            use: { ...devices[device], baseURL: `http://localhost:${EXAMPLES_PORT}` },
         },
-    ],
+    ]),
     webServer: [
         {
             command: `vite -c e2e/vite.config.mts --port ${FIXTURE_PORT} --strictPort`,

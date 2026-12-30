@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CHORE [876](https://github.com/MatthewHerbst/react-to-print/pull/876): Run the e2e tests in Firefox and WebKit (the engine behind Safari) as well as Chromium, locally and in CI (one CI job per browser). No change to the published package
 - FIX [875](https://github.com/MatthewHerbst/react-to-print/pull/875): A `<video>` (without a `poster`) whose source had already failed to load by the time the print iframe loaded no longer hangs printing forever. Seen in Firefox, where a fast-failing video fires its only `error` event before the library listens for it. It is now logged and counted as errored, like other failed resources. A video's load error is now also logged with its `MediaError`; previously the logged error was always `undefined`
 - CHORE [874](https://github.com/MatthewHerbst/react-to-print/pull/874): The e2e test servers' ports (5174 and 5175) can be overridden with `E2E_FIXTURE_PORT` and `E2E_EXAMPLES_PORT`, so the suite can run from more than one checkout at once. No change to the published package
 - FIX [873](https://github.com/MatthewHerbst/react-to-print/pull/873): Content whose root node is itself a `<canvas>`, `<select>`, `<img>`, `<video>` or (with `copyShadowRoots`) a shadow host is now handled like the same element nested inside the content. Previously only descendants were found, so a root `<canvas>` printed blank, a root `<select>` printed its first option, a root `<img>` or `<video>` was not waited for before printing, and a root shadow host printed without its shadow DOM
