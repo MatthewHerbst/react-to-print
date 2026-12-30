@@ -59,7 +59,7 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                     // `Promise.resolve` also adopts a non-native thenable, and passes any other
                     // return value through as a fulfilled promise.
                     const result: unknown = onAfterPrint?.();
-                    void Promise.resolve(result).catch(logAfterPrintError);
+                    Promise.resolve(result).catch(logAfterPrintError);
                 } catch (error: unknown) {
                     logAfterPrintError(error);
                 }
