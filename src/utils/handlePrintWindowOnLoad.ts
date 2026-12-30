@@ -4,6 +4,7 @@ import {Font} from "../types/font";
 import type {UseReactToPrintOptions} from "../types/UseReactToPrintOptions";
 import { cloneShadowRoots, copyAdoptedStyleSheets } from "./clone";
 import { getErrorFromUnknown } from "./getErrorMessage";
+import { querySelectorAllIncludingSelf } from "./querySelectorAllIncludingSelf";
 
 export interface HandlePrintWindowOnLoadData {
     /** The content. */
@@ -11,13 +12,13 @@ export interface HandlePrintWindowOnLoadData {
     /** The cloned content. This will be inserted into the print iframe */
     clonedContentNode: Node;
     /** Cloned image nodes. Used for pre-loading */
-    clonedImgNodes: never[] | NodeListOf<HTMLImageElement>;
+    clonedImgNodes: HTMLImageElement[];
     /** Clones video nodes. User for pre-loading */
-    clonedVideoNodes: never[] | NodeListOf<HTMLVideoElement>;
+    clonedVideoNodes: HTMLVideoElement[];
     /** The total number of resources to load. Printing will start once all have been loaded */
     numResourcesToLoad: number;
     /** The original canvas nodes. Used to apply paints not copied when cloning the nodes */
-    originalCanvasNodes: never[] | NodeListOf<HTMLCanvasElement>;
+    originalCanvasNodes: HTMLCanvasElement[];
 };
 
 const DEFAULT_PAGE_STYLE = `
@@ -239,15 +240,23 @@ export function handlePrintWindowOnLoad(
                 } else if (!videoNode.src) {
                     // There are scenarios where `src` can be empty, for example with lazy loading.
                     markLoaded(videoNode, ["Error loading video, `src` is empty", videoNode]);
-                } else{
+                } else if (videoNode.error) {
+                    // The clone starts loading as soon as it is created, before it is in the print
+                    // iframe. If that has already failed, its `error` event has fired with no
+                    // listener, and Firefox does not retry when the clone moves into the iframe,
+                    // so waiting for an event would block printing forever
+                    markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
+                } else {
                     videoNode.onloadeddata = () => {
                         markLoaded(videoNode)
                     };
 
                     // TODO: why do `onabort` and `onstalled` seem to fire all the time even if there is no issue?
                     // videoNode.onabort = () => markLoaded(videoNode, ["Loading video aborted", videoNode], suppressErrors);
-                    videoNode.onerror = (_event, _source, _lineno, _colno, error) => {
-                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", error])
+                    // A media element's `error` event carries no error. The details are on the
+                    // element's `error` property (a `MediaError`)
+                    videoNode.onerror = () => {
+                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
                     };
                     // videoNode.onemptied = () => markLoaded(videoNode, ["Loading video emptied, skipping", videoNode]);
                     videoNode.onstalled = () => {
@@ -259,13 +268,9 @@ export function handlePrintWindowOnLoad(
 
         // Copy select states. Without this, the first select option is printed, regardless of
         // selection state
-        const selectSelector = 'select';
-        // Content may be a `Text` node, which has no descendants to query (see `getPrintData` for
-        // why other node types are not supported)
-        const originalSelects = contentNode.nodeType === Node.ELEMENT_NODE
-            ? (contentNode as Element).querySelectorAll(selectSelector)
-            : [];
-        const copiedSelects = domDoc.querySelectorAll(selectSelector);
+        // Include the content's root node, which may itself be a `<select>`
+        const originalSelects = querySelectorAllIncludingSelf(contentNode, "select");
+        const copiedSelects = domDoc.querySelectorAll("select");
         for (let i = 0; i < originalSelects.length; i++) {
             copiedSelects[i].value = originalSelects[i].value;
         }

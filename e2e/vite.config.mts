@@ -9,8 +9,8 @@ export default defineConfig({
     // Its own dependency cache: the examples server runs at the same time, and a shared cache
     // lets each server replace the other's optimized dependencies mid-run
     cacheDir: resolve(import.meta.dirname, "../node_modules/.vite-e2e-fixture"),
+    // The port is passed on the command line by playwright.config.ts
     server: {
-        port: 5174,
         // Tests assert on console output themselves; don't echo it into the test log
         forwardConsole: false,
     },

@@ -545,6 +545,24 @@ describe("handlePrintWindowOnLoad", () => {
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
+        it("logs the video's MediaError when its error event fires", () => {
+            const { domDoc } = run("<video src='https://example.com/v.mp4'></video>");
+            const video = domDoc.querySelector("video")!;
+            const mediaError = { code: 4, message: "" };
+            Object.defineProperty(video, "error", { value: mediaError });
+
+            dispatch(video, "error");
+
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toEqual([
+                expect.stringContaining("was unable to load a resource"),
+                "Error loading video",
+                video,
+                "Error",
+                mediaError,
+            ]);
+        });
+
         it("counts a video that already has a frame loaded (readyState >= 2) immediately", () => {
             const content = makeContent("<video src='https://example.com/v.mp4'></video>");
             const iframe = mountIframe();
@@ -555,6 +573,23 @@ describe("handlePrintWindowOnLoad", () => {
 
             expect(startPrintMock).toHaveBeenCalledOnce();
             expect(errorSpy).not.toHaveBeenCalled();
+        });
+
+        it("counts a video whose loading already failed, with its error logged, instead of waiting for an event", () => {
+            // The clone starts loading when it is created, so its load can fail, and fire `error`,
+            // before the print iframe's onload attaches any listeners
+            const content = makeContent("<video src='https://example.com/v.mp4'></video>");
+            const iframe = mountIframe();
+            const data = makeData(content);
+            const mediaError = { code: 4, message: "" };
+            Object.defineProperty(data.clonedVideoNodes[0], "error", { value: mediaError });
+
+            handlePrintWindowOnLoad(iframe, data, {});
+
+            expect(startPrintMock).toHaveBeenCalledOnce();
+            expect(errorSpy).toHaveBeenCalledOnce();
+            expect(errorSpy.mock.calls[0][0]).toContain("Error loading video");
+            expect(errorSpy.mock.calls[0][0]).toContain(mediaError);
         });
 
         it.each([
@@ -686,6 +721,20 @@ describe("handlePrintWindowOnLoad", () => {
             expect((doc.querySelector("#s1") as HTMLSelectElement).value).toBe("c");
             expect((doc.querySelector("#s2") as HTMLSelectElement).value).toBe("y");
         });
+
+        it("copies the selected value of a <select> that is the content's root node", () => {
+            const select = document.createElement("select");
+            select.innerHTML = "<option value='a'>A</option><option value='b'>B</option>";
+            document.body.appendChild(select);
+            select.value = "b";
+            const iframe = mountIframe();
+            const data = makeData(select);
+            (data.clonedContentNode as HTMLSelectElement).selectedIndex = 0;
+
+            handlePrintWindowOnLoad(iframe, data, {});
+
+            expect(iframe.contentDocument!.querySelector("select")!.value).toBe("b");
+        });
     });
 
     describe("canvas", () => {
@@ -704,6 +753,19 @@ describe("handlePrintWindowOnLoad", () => {
 
             expect(drawImages[0]).toHaveBeenCalledExactlyOnceWith(content.querySelector("#c1"), 0, 0);
             expect(drawImages[1]).toHaveBeenCalledExactlyOnceWith(content.querySelector("#c2"), 0, 0);
+        });
+
+        it("draws a canvas that is the content's root node", () => {
+            const canvas = document.createElement("canvas");
+            document.body.appendChild(canvas);
+            const iframe = mountIframe();
+            const data = makeData(canvas);
+            const drawImage = vi.fn();
+            Object.defineProperty(data.clonedContentNode, "getContext", { value: () => ({ drawImage }) });
+
+            handlePrintWindowOnLoad(iframe, data, {});
+
+            expect(drawImage).toHaveBeenCalledExactlyOnceWith(canvas, 0, 0);
         });
 
         it("logs when an original canvas has no counterpart in the print document", () => {

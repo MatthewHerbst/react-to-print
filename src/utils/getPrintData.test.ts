@@ -111,6 +111,23 @@ describe("getPrintData", () => {
         expect(result!.originalCanvasNodes[0]).toBe(node.querySelector("canvas"));
     });
 
+    it("collects the content's root node when it is itself an <img>, <video> or <canvas>", () => {
+        const img = document.createElement("img");
+        img.src = "a.png";
+        const imgResult = getPrintData(undefined, { contentRef: { current: img } });
+        expect(imgResult!.clonedImgNodes).toEqual([imgResult!.clonedContentNode]);
+        expect(imgResult!.numResourcesToLoad).toBe(1);
+
+        const video = document.createElement("video");
+        const videoResult = getPrintData(undefined, { contentRef: { current: video } });
+        expect(videoResult!.clonedVideoNodes).toEqual([videoResult!.clonedContentNode]);
+        expect(videoResult!.numResourcesToLoad).toBe(1);
+
+        const canvas = document.createElement("canvas");
+        const canvasResult = getPrintData(undefined, { contentRef: { current: canvas } });
+        expect(canvasResult!.originalCanvasNodes).toEqual([canvas]);
+    });
+
     it("supports a Text node as content, with no element-only resources to collect", () => {
         const text = document.createTextNode("just text");
         const result = getPrintData(() => text, {});
