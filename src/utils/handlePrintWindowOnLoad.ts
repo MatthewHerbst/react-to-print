@@ -4,6 +4,7 @@ import {Font} from "../types/font";
 import type {UseReactToPrintOptions} from "../types/UseReactToPrintOptions";
 import { cloneShadowRoots, copyAdoptedStyleSheets } from "./clone";
 import { getErrorFromUnknown } from "./getErrorMessage";
+import { getVideoSourceNodes } from "./getVideoSourceNodes";
 import { querySelectorAllIncludingSelf } from "./querySelectorAllIncludingSelf";
 
 export interface HandlePrintWindowOnLoadData {
@@ -15,6 +16,8 @@ export interface HandlePrintWindowOnLoadData {
     clonedImgNodes: HTMLImageElement[];
     /** Clones video nodes. User for pre-loading */
     clonedVideoNodes: HTMLVideoElement[];
+    /** Cloned video nodes whose `<source>` children have all failed to load so far */
+    clonedVideoNodesWithFailedSources: Set<HTMLVideoElement>;
     /** The total number of resources to load. Printing will start once all have been loaded */
     numResourcesToLoad: number;
     /** The original canvas nodes. Used to apply paints not copied when cloning the nodes */
@@ -50,6 +53,7 @@ export function handlePrintWindowOnLoad(
         clonedContentNode,
         clonedImgNodes,
         clonedVideoNodes,
+        clonedVideoNodesWithFailedSources,
         numResourcesToLoad,
         originalCanvasNodes,
     } = data;
@@ -235,18 +239,50 @@ export function handlePrintWindowOnLoad(
                 }
                 img.src = videoPoster;
             } else {
+                const sourceNodes = getVideoSourceNodes(videoNode);
+                const hasSrcAttribute = videoNode.hasAttribute("src");
+                const hasSource = hasSrcAttribute
+                    ? !!videoNode.getAttribute("src")
+                    : sourceNodes.some((sourceNode) => sourceNode.getAttribute("src"));
+                const allSourcesFailedMessages = [
+                    "Error loading video, none of its `<source>` children could be loaded",
+                    videoNode,
+                ];
+
                 if (videoNode.readyState >= 2) { // Check if the video has already loaded a frame
                     markLoaded(videoNode);
-                } else if (!videoNode.src) {
-                    // There are scenarios where `src` can be empty, for example with lazy loading.
-                    markLoaded(videoNode, ["Error loading video, `src` is empty", videoNode]);
+                } else if (!hasSource) {
+                    // There are scenarios where there is no source yet, for example with lazy loading
+                    markLoaded(videoNode, [
+                        hasSrcAttribute
+                            // The browser uses an empty `src` attribute, and ignores any `<source>` children
+                            ? "Error loading video, its `src` attribute is empty"
+                            : "Error loading video, it has no `src` attribute and no `<source>` child with a `src`",
+                        videoNode,
+                    ]);
                 } else if (videoNode.error) {
                     // The clone starts loading as soon as it is created, before it is in the print
                     // iframe. If that has already failed, its `error` event has fired with no
                     // listener, and Firefox does not retry when the clone moves into the iframe,
                     // so waiting for an event would block printing forever
                     markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
+                } else if (clonedVideoNodesWithFailedSources.has(videoNode)) {
+                    // Every `<source>` was already tried and failed, before there was a listener
+                    // here. See `getPrintData`. Chromium tries the sources again once the clone is
+                    // in the print iframe, so there a source that failed only briefly could still
+                    // load. Firefox and WebKit do not try again, and fire no more events, so waiting
+                    // would block printing forever
+                    markLoaded(videoNode, allSourcesFailedMessages);
                 } else {
+                    if (sourceNodes.length > 0) {
+                        // When a `<source>` fails, the browser fires `error` on that `<source>` and
+                        // tries the next one. When the last one fails, nothing fires on the video
+                        // itself, so without this listener printing would wait forever
+                        sourceNodes[sourceNodes.length - 1].addEventListener("error", () => {
+                            markLoaded(videoNode, allSourcesFailedMessages);
+                        });
+                    }
+
                     videoNode.onloadeddata = () => {
                         markLoaded(videoNode)
                     };

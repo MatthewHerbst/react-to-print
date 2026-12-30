@@ -637,12 +637,103 @@ describe("handlePrintWindowOnLoad", () => {
             expect(errorSpy.mock.calls[0][0]).toContain("Loading video stalled, skipping");
         });
 
-        it("marks a video with no src and no poster as errored", () => {
-            run("<video></video>");
+        it.each([
+            ["no src and no poster", "<video></video>", "Error loading video, it has no `src` attribute and no `<source>` child with a `src`"],
+            ["only <source> children without a src", "<video><source><source src=''></video>", "Error loading video, it has no `src` attribute and no `<source>` child with a `src`"],
+            ["an empty src", "<video src=''></video>", "Error loading video, its `src` attribute is empty"],
+            // The browser uses the empty `src`, and ignores the `<source>`
+            ["an empty src and a <source> child", "<video src=''><source src='https://example.com/a.webm'></video>", "Error loading video, its `src` attribute is empty"],
+        ])("marks a video with %s as errored", (_label, html, message) => {
+            run(html);
 
             expect(errorSpy).toHaveBeenCalledOnce();
-            expect(errorSpy.mock.calls[0][0]).toContain("Error loading video, `src` is empty");
+            expect(errorSpy.mock.calls[0][0]).toContain(message);
             expect(startPrintMock).toHaveBeenCalledOnce();
+        });
+
+        describe("with <source> children", () => {
+            const SOURCES_HTML = "<video><source src='https://example.com/a.webm'><source src='https://example.com/b.mp4'></video>";
+
+            it("waits for loadeddata", () => {
+                const { domDoc } = run(SOURCES_HTML);
+                expect(startPrintMock).not.toHaveBeenCalled();
+
+                dispatch(domDoc.querySelector("video")!, "loadeddata");
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
+
+            it("keeps waiting when a <source> other than the last fails, as the browser tries the next one", () => {
+                const { domDoc } = run(SOURCES_HTML);
+
+                dispatch(domDoc.querySelectorAll("source")[0], "error");
+
+                expect(startPrintMock).not.toHaveBeenCalled();
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
+
+            it("logs and prints when the last <source> fails, which fires no event on the video", () => {
+                const { domDoc } = run(SOURCES_HTML);
+                const video = domDoc.querySelector("video")!;
+
+                dispatch(domDoc.querySelectorAll("source")[0], "error");
+                dispatch(domDoc.querySelectorAll("source")[1], "error");
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).toHaveBeenCalledOnce();
+                expect(errorSpy.mock.calls[0][0]).toEqual([
+                    expect.stringContaining("was unable to load a resource"),
+                    "Error loading video, none of its `<source>` children could be loaded",
+                    video,
+                ]);
+            });
+
+            it("listens on the last <source> even when it has no src, since the browser fires error on it too", () => {
+                const { domDoc } = run("<video><source src='https://example.com/a.webm'><source></video>");
+
+                dispatch(domDoc.querySelectorAll("source")[1], "error");
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy.mock.calls[0][0]).toContain("Error loading video, none of its `<source>` children could be loaded");
+            });
+
+            it("counts a video whose last <source> failed before the print iframe loaded, instead of waiting for an event", () => {
+                const content = makeContent(SOURCES_HTML);
+                const iframe = mountIframe();
+                const data = makeData(content);
+                // The clone tries its sources as soon as it is created, before any listener here
+                dispatch(data.clonedVideoNodes[0].querySelectorAll("source")[1], "error");
+
+                handlePrintWindowOnLoad(iframe, data, {});
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).toHaveBeenCalledOnce();
+                expect(errorSpy.mock.calls[0][0]).toContain("Error loading video, none of its `<source>` children could be loaded");
+            });
+
+            it("still waits when only a <source> other than the last failed before the print iframe loaded", () => {
+                const content = makeContent(SOURCES_HTML);
+                const iframe = mountIframe();
+                const data = makeData(content);
+                dispatch(data.clonedVideoNodes[0].querySelectorAll("source")[0], "error");
+
+                handlePrintWindowOnLoad(iframe, data, {});
+
+                expect(startPrintMock).not.toHaveBeenCalled();
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
+
+            it("ignores <source> children when the video has a src attribute, as the browser does", () => {
+                const { domDoc } = run("<video src='https://example.com/v.mp4'><source src='https://example.com/a.webm'></video>");
+
+                dispatch(domDoc.querySelector("source")!, "error");
+                expect(startPrintMock).not.toHaveBeenCalled();
+
+                dispatch(domDoc.querySelector("video")!, "loadeddata");
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
         });
     });
 

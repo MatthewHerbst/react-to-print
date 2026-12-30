@@ -86,6 +86,11 @@ function App() {
     const handlePrintSelectRoot = useReactToPrint({ contentRef: selectRef });
     // Content whose root node is itself a shadow host
     const handlePrintShadowHostRoot = useReactToPrint({ copyShadowRoots: true });
+    // Videos whose sources are `<source>` children. Tests make `missing-*.webm` fail
+    const videoSourcesRef = useRef<HTMLVideoElement>(null);
+    const videoMissingSourcesRef = useRef<HTMLVideoElement>(null);
+    const handlePrintVideoSources = useReactToPrint({ contentRef: videoSourcesRef });
+    const handlePrintVideoMissingSources = useReactToPrint({ contentRef: videoMissingSourcesRef });
 
     return (
         <div>
@@ -113,7 +118,25 @@ function App() {
             <button id="print-shadow-host-root-button" onClick={() => handlePrintShadowHostRoot(() => document.getElementById("shadow-host"))}>
                 Print the shadow host
             </button>
+            <button id="print-video-sources-button" onClick={() => handlePrintVideoSources()}>
+                Print a video with &lt;source&gt; children
+            </button>
+            <button id="print-video-missing-sources-button" onClick={() => handlePrintVideoMissingSources()}>
+                Print a video whose &lt;source&gt; children all fail
+            </button>
             <PaintedCanvas canvasRef={canvasRef} />
+            {/* `preload="none"`, which the clone copies, so the clone starts loading only once the
+                print iframe has loaded and the library sets `preload="auto"` */}
+            <video id="video-sources" ref={videoSourcesRef} preload="none">
+                <source src="/missing-1.webm" type="video/webm" />
+                <source src="/video.webm" type="video/webm" />
+            </video>
+            {/* No `preload="none"`, so the clone tries its sources as soon as it is created, and they
+                can all fail before the print iframe has loaded */}
+            <video id="video-missing-sources" ref={videoMissingSourcesRef}>
+                <source src="/missing-1.webm" type="video/webm" />
+                <source src="/missing-2.webm" type="video/webm" />
+            </video>
             <select id="root-select" ref={selectRef} defaultValue="first">
                 <option value="first">First</option>
                 <option value="second">Second</option>
