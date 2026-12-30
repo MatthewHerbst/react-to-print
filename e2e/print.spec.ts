@@ -202,6 +202,15 @@ test.describe("a video whose sources are <source> children", () => {
         ]);
     });
 
+    test("still prints, and logs an error, when every <source> fails before the print iframe loads", async ({ page }) => {
+        await capture.clickPrint(page.locator("#print-video-unsupported-sources-button"));
+
+        await waitForPrints(page, 1, { timeout: VIDEO_PRINT_TIMEOUT_MS, message: VIDEO_HANG_MESSAGE });
+        expect(await consoleErrors(page)).toEqual([
+            expect.stringContaining("none of its `<source>` children could be loaded"),
+        ]);
+    });
+
     test("waits for the last <source> to fail before printing", async ({ page }) => {
         let lastSourceFailedAt: number | undefined;
         await page.route("**/missing-2.webm", async (route) => {

@@ -91,6 +91,8 @@ function App() {
     const videoMissingSourcesRef = useRef<HTMLVideoElement>(null);
     const handlePrintVideoSources = useReactToPrint({ contentRef: videoSourcesRef });
     const handlePrintVideoMissingSources = useReactToPrint({ contentRef: videoMissingSourcesRef });
+    const videoUnsupportedSourcesRef = useRef<HTMLVideoElement>(null);
+    const handlePrintVideoUnsupportedSources = useReactToPrint({ contentRef: videoUnsupportedSourcesRef });
 
     return (
         <div>
@@ -124,6 +126,9 @@ function App() {
             <button id="print-video-missing-sources-button" onClick={() => handlePrintVideoMissingSources()}>
                 Print a video whose &lt;source&gt; children all fail
             </button>
+            <button id="print-video-unsupported-sources-button" onClick={() => handlePrintVideoUnsupportedSources()}>
+                Print a video whose &lt;source&gt; children are all of an unsupported type
+            </button>
             <PaintedCanvas canvasRef={canvasRef} />
             {/* `preload="none"`, which the clone copies, so the clone starts loading only once the
                 print iframe has loaded and the library sets `preload="auto"` */}
@@ -131,11 +136,15 @@ function App() {
                 <source src="/missing-1.webm" type="video/webm" />
                 <source src="/video.webm" type="video/webm" />
             </video>
-            {/* No `preload="none"`, so the clone tries its sources as soon as it is created, and they
-                can all fail before the print iframe has loaded */}
-            <video id="video-missing-sources" ref={videoMissingSourcesRef}>
+            <video id="video-missing-sources" ref={videoMissingSourcesRef} preload="none">
                 <source src="/missing-1.webm" type="video/webm" />
                 <source src="/missing-2.webm" type="video/webm" />
+            </video>
+            {/* Sources of a type no browser plays fail without a request, as soon as the clone starts
+                trying them, which is before the print iframe has loaded */}
+            <video id="video-unsupported-sources" ref={videoUnsupportedSourcesRef}>
+                <source src="/unsupported-1.e2e" type="video/x-e2e-unsupported" />
+                <source src="/unsupported-2.e2e" type="video/x-e2e-unsupported" />
             </video>
             <select id="root-select" ref={selectRef} defaultValue="first">
                 <option value="first">First</option>
