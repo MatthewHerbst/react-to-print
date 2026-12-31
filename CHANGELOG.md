@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- CHORE [TBD](https://github.com/MatthewHerbst/react-to-print/pull/TBD): The examples' "Video: With Poster" now uses a local poster image; its external one no longer exists, so no poster was shown. Both example videos also get `controls`, so they can be played. No change to the published package
+- CHORE [880](https://github.com/MatthewHerbst/react-to-print/pull/880): The examples' "Video: With Poster" now uses a local poster image; its external one no longer exists, so no poster was shown. Both example videos also get `controls`, so they can be played. No change to the published package
 - FIX [877](https://github.com/MatthewHerbst/react-to-print/pull/877): An `onAfterPrint` that returns a rejected promise (for example an `async` function that throws) is now logged as an `onAfterPrint` error (respecting `suppressErrors`), like a synchronous throw. Previously the rejection was unhandled. The print iframe is still removed without waiting for the promise
 - CHORE [876](https://github.com/MatthewHerbst/react-to-print/pull/876): Run the e2e tests in Firefox and WebKit (the engine behind Safari) as well as Chromium, locally and in CI (one CI job per browser). No change to the published package
 - FIX [875](https://github.com/MatthewHerbst/react-to-print/pull/875): A `<video>` (without a `poster`) whose source had already failed to load by the time the print iframe loaded no longer hangs printing forever. Seen in Firefox, where a fast-failing video fires its only `error` event before the library listens for it. It is now logged and counted as errored, like other failed resources. A video's load error is now also logged with its `MediaError`; previously the logged error was always `undefined`
