@@ -198,6 +198,48 @@ describe("startPrint", () => {
             expect(errorSpy).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ["throws", (handlerError: Error) => () => { throw handlerError; }],
+            ["returns a promise that rejects", (handlerError: Error) => () => Promise.reject(handlerError)],
+        ])("logs the error when onPrintError %s, and still removes the print iframe", async (_label, makeHandler) => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const handlerError = new Error("onPrintError failed");
+            const onPrintError = vi.fn(makeHandler(handlerError));
+
+            startPrint(iframe, {
+                print: () => Promise.reject(new Error("printer on fire")),
+                // Consumers can pass a promise-returning `onPrintError`, despite its `void` return type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).toHaveBeenCalledOnce();
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onPrintError` function:", handlerError]);
+            expect(iframe.isConnected).toBe(false);
+        });
+
+        it("does not wait for a promise returned by onPrintError", async () => {
+            const { iframe } = mountPrintIframe();
+            const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const onPrintError = vi.fn(() => new Promise<void>(() => undefined));
+
+            startPrint(iframe, {
+                print: () => Promise.reject(new Error("printer on fire")),
+                // Consumers can pass a promise-returning `onPrintError`, despite its `void` return type
+                // eslint-disable-next-line @typescript-eslint/no-misused-promises
+                onPrintError,
+                printDelay: 0,
+            });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(onPrintError).toHaveBeenCalledOnce();
+            expect(iframe.isConnected).toBe(false);
+            expect(errorSpy).not.toHaveBeenCalled();
+        });
+
         it("wraps a non-Error rejection in a generic Error for onPrintError", async () => {
             const { iframe } = mountPrintIframe();
             const onPrintError = vi.fn();

@@ -7,6 +7,7 @@ import { UseReactToPrintHookContent } from "../types/UseReactToPrintHookContent"
 import { removePreviousPrintIframe } from "../utils/removePrintIframe";
 import { UseReactToPrintFn } from "../types/UseReactToPrintFn";
 import { appendPrintWindow } from "../utils/appendPrintWindow";
+import { callOnPrintError } from "../utils/callOnPrintError";
 import { getErrorFromUnknown } from "../utils/getErrorMessage";
 import { getPrintData } from "../utils/getPrintData";
 
@@ -94,19 +95,12 @@ export function useReactToPrint({
         if (onBeforePrint) {
             /**
              * Passes an error to `onPrintError` as an `onBeforePrint` error, or logs it with
-             * `message` when there is no `onPrintError`. An error thrown by `onPrintError` itself
-             * is logged rather than left to become an unhandled rejection.
+             * `message` when there is no `onPrintError`. An error thrown, or a promise rejected, by
+             * `onPrintError` itself is logged.
              */
             function reportError(error: unknown, message: string) {
                 if (onPrintError) {
-                    try {
-                        onPrintError("onBeforePrint", getErrorFromUnknown(error));
-                    } catch (onPrintErrorError: unknown) {
-                        logMessages({
-                            messages: ["An error was thrown by the specified `onPrintError` function:", onPrintErrorError],
-                            suppressErrors,
-                        });
-                    }
+                    callOnPrintError(onPrintError, "onBeforePrint", getErrorFromUnknown(error), suppressErrors);
                 } else {
                     // Log the error as-is: `getErrorFromUnknown` would replace a non-Error value
                     // with "Unknown Error"
