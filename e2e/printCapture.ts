@@ -59,6 +59,8 @@ export interface PrintSnapshot {
     };
     images: { src: string; complete: boolean; naturalWidth: number }[];
     videoCount: number;
+    /** `readyState` of each video in the print iframe; 2 or more means a frame has loaded */
+    videoReadyStates: number[];
     fonts: { family: string; style: string; weight: string; status: string }[];
     headLinks: { href: string | null; rel: string; as: string | null; hasSheet: boolean }[];
     /** Text content of every shadow root in the print iframe */
@@ -266,6 +268,7 @@ export async function installPrintCapture(
                     naturalWidth: img.naturalWidth,
                 })),
                 videoCount: doc.querySelectorAll("video").length,
+                videoReadyStates: Array.from(doc.querySelectorAll("video")).map((video) => video.readyState),
                 fonts: Array.from(doc.fonts).map((font) => ({
                     family: font.family.replace(/["']/g, ""),
                     style: font.style,

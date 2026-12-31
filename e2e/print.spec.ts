@@ -168,3 +168,63 @@ test("still prints, and logs an error, when a `fonts` entry fails to load", asyn
     // library's array messages differently in each browser
     expect(await consoleErrors(page)).toContainEqual(expect.stringContaining("unable to load a resource"));
 });
+
+// The video is served locally, so one that is never waited for, or never settles, shows in seconds
+const VIDEO_PRINT_TIMEOUT_MS = 10_000;
+const VIDEO_HANG_MESSAGE = "print() was never called: a video never finished loading";
+// Longer than the default `printDelay`, so a print that does not wait for the video prints it unloaded
+const VIDEO_DELAY_MS = 1_500;
+
+test.describe("a video whose sources are <source> children", () => {
+    test.beforeEach(async ({ page }) => {
+        await page.route("**/missing-*.webm", (route) => route.fulfill({ status: 404 }));
+    });
+
+    test("waits for the first <source> that loads", async ({ page }) => {
+        await page.route("**/video.webm", async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, VIDEO_DELAY_MS));
+            await route.continue();
+        });
+        await capture.clickPrint(page.locator("#print-video-sources-button"));
+
+        const [snapshot] = await waitForPrints(page, 1, { timeout: VIDEO_PRINT_TIMEOUT_MS, message: VIDEO_HANG_MESSAGE });
+        expect(snapshot.videoReadyStates).toEqual([expect.any(Number)]);
+        expect(snapshot.videoReadyStates[0]).toBeGreaterThanOrEqual(2);
+        expect(await consoleErrors(page)).toEqual([]);
+    });
+
+    test("still prints, and logs an error, when every <source> fails", async ({ page }) => {
+        await capture.clickPrint(page.locator("#print-video-missing-sources-button"));
+
+        await waitForPrints(page, 1, { timeout: VIDEO_PRINT_TIMEOUT_MS, message: VIDEO_HANG_MESSAGE });
+        expect(await consoleErrors(page)).toEqual([
+            expect.stringContaining("none of its `<source>` children could be loaded"),
+        ]);
+    });
+
+    test("still prints, and logs an error, when every <source> fails before the print iframe loads", async ({ page }) => {
+        await capture.clickPrint(page.locator("#print-video-unsupported-sources-button"));
+
+        await waitForPrints(page, 1, { timeout: VIDEO_PRINT_TIMEOUT_MS, message: VIDEO_HANG_MESSAGE });
+        expect(await consoleErrors(page)).toEqual([
+            expect.stringContaining("none of its `<source>` children could be loaded"),
+        ]);
+    });
+
+    test("waits for the last <source> to fail before printing", async ({ page }) => {
+        let lastSourceFailedAt: number | undefined;
+        await page.route("**/missing-2.webm", async (route) => {
+            await new Promise((resolve) => setTimeout(resolve, VIDEO_DELAY_MS));
+            lastSourceFailedAt = await page.evaluate(() => performance.now());
+            await route.fulfill({ status: 404 });
+        });
+        await capture.clickPrint(page.locator("#print-video-missing-sources-button"));
+
+        const [snapshot] = await waitForPrints(page, 1, { timeout: VIDEO_PRINT_TIMEOUT_MS, message: VIDEO_HANG_MESSAGE });
+        expect(lastSourceFailedAt).toBeDefined();
+        expect(snapshot.printedAt).toBeGreaterThan(lastSourceFailedAt!);
+        expect(await consoleErrors(page)).toEqual([
+            expect.stringContaining("none of its `<source>` children could be loaded"),
+        ]);
+    });
+});
