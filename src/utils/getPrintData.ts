@@ -1,6 +1,7 @@
 import type { UseReactToPrintHookContent } from "../types/UseReactToPrintHookContent";
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
 import { getContentNode } from "./getContentNode";
+import { getVideoSourceNodes } from "./getVideoSourceNodes";
 import type { HandlePrintWindowOnLoadData } from "./handlePrintWindowOnLoad";
 import { querySelectorAllIncludingSelf } from "./querySelectorAllIncludingSelf";
 
@@ -35,6 +36,22 @@ export function getPrintData(
     const clonedImgNodes = querySelectorAllIncludingSelf(clonedContentNode, "img");
     const clonedVideoNodes = querySelectorAllIncludingSelf(clonedContentNode, "video");
 
+    // A clone starts trying its `<source>` children before the print iframe has loaded, which is
+    // when the listeners that wait for it are attached. When the last `<source>` fails, the browser
+    // fires `error` on that `<source>` and nothing on the video, so that event must be listened for
+    // now, in the same task as the cloning, or a video that fails quickly would never be counted.
+    // The video's own state can't be used to tell instead: browsers differ in what `networkState`
+    // and `currentSrc` report while they move from one `<source>` to the next
+    const clonedVideoNodesWithFailedSources = new Set<HTMLVideoElement>();
+    clonedVideoNodes.forEach((videoNode) => {
+        const sourceNodes = getVideoSourceNodes(videoNode);
+        if (sourceNodes.length > 0) {
+            sourceNodes[sourceNodes.length - 1].addEventListener("error", () => {
+                clonedVideoNodesWithFailedSources.add(videoNode);
+            });
+        }
+    });
+
     const numFonts = fonts ? fonts.length : 0;
 
     const numResourcesToLoad =
@@ -48,6 +65,7 @@ export function getPrintData(
         clonedContentNode,
         clonedImgNodes,
         clonedVideoNodes,
+        clonedVideoNodesWithFailedSources,
         numResourcesToLoad,
         originalCanvasNodes: querySelectorAllIncludingSelf(contentNode, "canvas"),
     };

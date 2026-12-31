@@ -86,6 +86,13 @@ function App() {
     const handlePrintSelectRoot = useReactToPrint({ contentRef: selectRef });
     // Content whose root node is itself a shadow host
     const handlePrintShadowHostRoot = useReactToPrint({ copyShadowRoots: true });
+    // Videos whose sources are `<source>` children. Tests make `missing-*.webm` fail
+    const videoSourcesRef = useRef<HTMLVideoElement>(null);
+    const videoMissingSourcesRef = useRef<HTMLVideoElement>(null);
+    const handlePrintVideoSources = useReactToPrint({ contentRef: videoSourcesRef });
+    const handlePrintVideoMissingSources = useReactToPrint({ contentRef: videoMissingSourcesRef });
+    const videoUnsupportedSourcesRef = useRef<HTMLVideoElement>(null);
+    const handlePrintVideoUnsupportedSources = useReactToPrint({ contentRef: videoUnsupportedSourcesRef });
 
     return (
         <div>
@@ -113,7 +120,32 @@ function App() {
             <button id="print-shadow-host-root-button" onClick={() => handlePrintShadowHostRoot(() => document.getElementById("shadow-host"))}>
                 Print the shadow host
             </button>
+            <button id="print-video-sources-button" onClick={() => handlePrintVideoSources()}>
+                Print a video with &lt;source&gt; children
+            </button>
+            <button id="print-video-missing-sources-button" onClick={() => handlePrintVideoMissingSources()}>
+                Print a video whose &lt;source&gt; children all fail
+            </button>
+            <button id="print-video-unsupported-sources-button" onClick={() => handlePrintVideoUnsupportedSources()}>
+                Print a video whose &lt;source&gt; children are all of an unsupported type
+            </button>
             <PaintedCanvas canvasRef={canvasRef} />
+            {/* `preload="none"`, which the clone copies, so the clone starts loading only once the
+                print iframe has loaded and the library sets `preload="auto"` */}
+            <video id="video-sources" ref={videoSourcesRef} preload="none">
+                <source src="/missing-1.webm" type="video/webm" />
+                <source src="/video.webm" type="video/webm" />
+            </video>
+            <video id="video-missing-sources" ref={videoMissingSourcesRef} preload="none">
+                <source src="/missing-1.webm" type="video/webm" />
+                <source src="/missing-2.webm" type="video/webm" />
+            </video>
+            {/* Sources of a type no browser plays fail without a request, as soon as the clone starts
+                trying them, which is before the print iframe has loaded */}
+            <video id="video-unsupported-sources" ref={videoUnsupportedSourcesRef}>
+                <source src="/unsupported-1.e2e" type="video/x-e2e-unsupported" />
+                <source src="/unsupported-2.e2e" type="video/x-e2e-unsupported" />
+            </video>
             <select id="root-select" ref={selectRef} defaultValue="first">
                 <option value="first">First</option>
                 <option value="second">Second</option>

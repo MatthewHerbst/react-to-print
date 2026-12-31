@@ -16,6 +16,7 @@ function makeData(): HandlePrintWindowOnLoadData {
         clonedContentNode: contentNode.cloneNode(true),
         clonedImgNodes: [],
         clonedVideoNodes: [],
+        clonedVideoNodesWithFailedSources: new Set(),
         numResourcesToLoad: 0,
         originalCanvasNodes: [],
     };
