@@ -702,10 +702,12 @@ describe("startPrint", () => {
     });
 
     describe("when the print iframe is removed before printing starts", () => {
-        it("stays silent when a newer print replaced it, and neither prints nor calls onAfterPrint", async () => {
+        it("logs only a debug message when a newer print replaced it, and neither prints nor calls onAfterPrint", async () => {
             const { iframe, contentWindow } = mountPrintIframe();
             const nativePrint = stubNativePrint(contentWindow);
             const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+            const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+            const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => undefined);
             const onAfterPrint = vi.fn();
             const onPrintError = vi.fn();
 
@@ -717,6 +719,21 @@ describe("startPrint", () => {
             expect(onAfterPrint).not.toHaveBeenCalled();
             expect(onPrintError).not.toHaveBeenCalled();
             expect(errorSpy).not.toHaveBeenCalled();
+            expect(warnSpy).not.toHaveBeenCalled();
+            expect(debugSpy).toHaveBeenCalledExactlyOnceWith([
+                "Printing was cancelled because a newer print started before this one was ready to print. Only the newer print will be printed.",
+            ]);
+        });
+
+        it("does not log the debug message for a replaced print when suppressErrors is set", async () => {
+            const { iframe } = mountPrintIframe();
+            const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => undefined);
+
+            startPrint(iframe, { printDelay: 100, suppressErrors: true });
+            removePreviousPrintIframe();
+            await vi.advanceTimersByTimeAsync(1000);
+
+            expect(debugSpy).not.toHaveBeenCalled();
         });
 
         it("logs that it was removed when something else removed it", async () => {

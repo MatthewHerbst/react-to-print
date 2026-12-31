@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- FEAT [882](https://github.com/MatthewHerbst/react-to-print/pull/882): When a newer print replaces one that hadn't started printing yet, the replaced print now logs a debug message (`console.debug`, respecting `suppressErrors`) saying it was cancelled and only the newer print will be printed. Previously it ended silently
 - CHORE [880](https://github.com/MatthewHerbst/react-to-print/pull/880): The examples' "Video: With Poster" now uses a local poster image; its external one no longer exists, so no poster was shown. Both example videos also get `controls`, so they can be played. No change to the published package
 - FIX [879](https://github.com/MatthewHerbst/react-to-print/pull/879): A `<video>` (without a `poster`) that gets its source from `<source>` children, instead of a `src` attribute, is now waited for before printing. Previously it was logged as having an empty `src` and printed before it had loaded. If every `<source>` fails to load, the video is logged and counted as errored, so printing still goes ahead; the browser fires that error only on the `<source>` elements, never on the `<video>`. A video with no source at all is still logged and does not block printing
 - CHORE [878](https://github.com/MatthewHerbst/react-to-print/pull/878): Update development dependencies to resolve an `npm audit` report (`minimatch`, GHSA-p9q2-3w37-w9wr). Only `package-lock.json` changed. No change to the published package
