@@ -114,7 +114,10 @@ export function useReactToPrint({
             // `beginPrint` error, and adding one would be a breaking type change, so it keeps
             // receiving those as `onBeforePrint` errors, as it always has. The final `.catch` is a
             // safety net, so nothing unexpected becomes an unhandled rejection.
-            onBeforePrint()
+            // `onBeforePrint` is called inside a promise so that an error it throws synchronously,
+            // instead of returning a rejected promise, is handled as a rejection too, rather than
+            // reaching the caller
+            new Promise<void>((resolve) => { resolve(onBeforePrint()); })
                 .then(
                     () => {
                         try {

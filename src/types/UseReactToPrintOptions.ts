@@ -44,8 +44,8 @@ export interface UseReactToPrintOptions {
     onBeforePrint?: () => Promise<void>;
     /**
      * Called if there is a printing error serious enough that printing cannot continue. Currently
-     * limited to Promise rejections in `onBeforePrint`, and `print`. Use this to attempt to print
-     * again. `errorLocation` will tell you where the Promise was rejected
+     * limited to errors thrown, or Promise rejections, in `onBeforePrint` and `print`. Use this to
+     * attempt to print again. `errorLocation` will tell you where the error happened
      */
     onPrintError?: (errorLocation: "onBeforePrint" | "print", error: Error) => void;
     /**
