@@ -214,8 +214,10 @@ export function handlePrintWindowOnLoad(
                 img.onload = () => {
                     markLoaded(imgNode);
                 };
-                img.onerror = (_event, _source, _lineno, _colno, error) => {
-                    markLoaded(imgNode, ["Error loading <img>", imgNode, "Error", error]);
+                // An image's `error` event carries no details (the browser reports the cause, such
+                // as a 404, in its own console message), so log which image failed
+                img.onerror = () => {
+                    markLoaded(imgNode, ["Error loading <img>", imgNode]);
                 };
                 img.src = imgSrc;
             }
@@ -234,8 +236,9 @@ export function handlePrintWindowOnLoad(
                 img.onload = () => {
                     markLoaded(videoNode);
                 };
-                img.onerror = (_event, _source, _lineno, _colno, error) => {
-                    markLoaded(videoNode, ["Error loading video poster", videoPoster, "for video", videoNode, "Error:", error]);
+                // As for `<img>` above, the `error` event carries no details
+                img.onerror = () => {
+                    markLoaded(videoNode, ["Error loading video poster", videoPoster, "for video", videoNode]);
                 }
                 img.src = videoPoster;
             } else {
@@ -389,8 +392,9 @@ export function handlePrintWindowOnLoad(
                             newHeadEl.onload = () => {
                                 markLoaded(newHeadEl);
                             };
-                            newHeadEl.onerror = (_event, _source, _lineno, _colno, error) => {
-                                markLoaded(newHeadEl, ["Failed to load", newHeadEl, "Error:", error]);
+                            // A `<link>`'s `error` event carries no details either
+                            newHeadEl.onerror = () => {
+                                markLoaded(newHeadEl, ["Failed to load", newHeadEl]);
                             }
                             if (nonce) {
                                 newHeadEl.setAttribute("nonce", nonce);

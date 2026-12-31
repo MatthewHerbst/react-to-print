@@ -384,10 +384,11 @@ describe("handlePrintWindowOnLoad", () => {
             const link = domDoc.head.querySelector("link")!;
             dispatch(link, "error");
 
-            expect(errorSpy).toHaveBeenCalledOnce();
-            const messages = errorSpy.mock.calls[0][0] as unknown[];
-            expect(messages[0]).toContain("was unable to load a resource");
-            expect(messages).toContain(link);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith([
+                expect.stringContaining("was unable to load a resource"),
+                "Failed to load",
+                link,
+            ]);
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
@@ -467,15 +468,15 @@ describe("handlePrintWindowOnLoad", () => {
 
         it("logs and continues when an image fails to load", () => {
             const { domDoc } = run("<img src='https://example.com/broken.png'>");
-            const error = new Error("404");
 
-            FakeImage.bySrc("https://example.com/broken.png").onerror!("error", undefined, undefined, undefined, error);
+            // Browsers call an image's `onerror` with just an Event
+            FakeImage.bySrc("https://example.com/broken.png").onerror!(new Event("error"));
 
-            expect(errorSpy).toHaveBeenCalledOnce();
-            const messages = errorSpy.mock.calls[0][0] as unknown[];
-            expect(messages).toContain("Error loading <img>");
-            expect(messages).toContain(domDoc.querySelector("img"));
-            expect(messages).toContain(error);
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith([
+                expect.stringContaining("was unable to load a resource"),
+                "Error loading <img>",
+                domDoc.querySelector("img"),
+            ]);
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
@@ -519,10 +520,15 @@ describe("handlePrintWindowOnLoad", () => {
         it("logs but still prints when the poster fails to load", () => {
             run("<video poster='https://example.com/poster.png'></video>");
 
-            FakeImage.bySrc("https://example.com/poster.png").onerror!("error");
+            FakeImage.bySrc("https://example.com/poster.png").onerror!(new Event("error"));
 
-            expect(errorSpy).toHaveBeenCalledOnce();
-            expect(errorSpy.mock.calls[0][0]).toContain("Error loading video poster");
+            expect(errorSpy).toHaveBeenCalledExactlyOnceWith([
+                expect.stringContaining("was unable to load a resource"),
+                "Error loading video poster",
+                "https://example.com/poster.png",
+                "for video",
+                expect.any(HTMLVideoElement),
+            ]);
             expect(startPrintMock).toHaveBeenCalledOnce();
         });
 
@@ -748,7 +754,7 @@ describe("handlePrintWindowOnLoad", () => {
             dispatch(domDoc.querySelector("video")!, "loadeddata");
             expect(startPrintMock).not.toHaveBeenCalled();
 
-            FakeImage.bySrc("https://example.com/a.png").onerror!("error");
+            FakeImage.bySrc("https://example.com/a.png").onerror!(new Event("error"));
             expect(startPrintMock).not.toHaveBeenCalled();
 
             dispatch(domDoc.head.querySelector("link")!, "load");
@@ -1101,7 +1107,7 @@ describe("handlePrintWindowOnLoad", () => {
             // A duplicate load event for an already-loaded resource hits the debug log path
             FakeImage.bySrc("https://example.com/ok.png").onload!();
             FakeImage.bySrc("https://example.com/ok.png").onload!();
-            FakeImage.bySrc("https://example.com/broken.png").onerror!("error", undefined, undefined, undefined, new Error("404"));
+            FakeImage.bySrc("https://example.com/broken.png").onerror!(new Event("error"));
             dispatch(iframe.contentDocument!.head.querySelector("link")!, "error");
 
             expect(startPrintMock).toHaveBeenCalledOnce();
