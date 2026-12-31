@@ -624,6 +624,40 @@ describe("useReactToPrint (additional paths)", () => {
         expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onBeforePrint` function:", "not ready"]);
     });
 
+    it("routes an error thrown synchronously by onBeforePrint to onPrintError, rather than to the caller", async () => {
+        const print = vi.fn(() => Promise.resolve());
+        const onPrintError = vi.fn();
+        const error = new Error("not ready");
+        const onBeforePrint = vi.fn((): Promise<void> => { throw error; });
+        const result = setup({ print, onBeforePrint, onPrintError });
+
+        await act(async () => {
+            expect(() => { result.current.handlePrint(); }).not.toThrow();
+            // Still called synchronously
+            expect(onBeforePrint).toHaveBeenCalledOnce();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(onPrintError).toHaveBeenCalledExactlyOnceWith("onBeforePrint", error);
+        expect(print).not.toHaveBeenCalled();
+        expect(getPrintIframes()).toHaveLength(0);
+    });
+
+    it("logs an error thrown synchronously by onBeforePrint when there is no onPrintError", async () => {
+        const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const print = vi.fn(() => Promise.resolve());
+        const error = new Error("not ready");
+        const result = setup({ print, onBeforePrint: (): Promise<void> => { throw error; } });
+
+        await act(async () => {
+            expect(() => { result.current.handlePrint(); }).not.toThrow();
+            await vi.runAllTimersAsync();
+        });
+
+        expect(errorSpy).toHaveBeenCalledExactlyOnceWith(["An error was thrown by the specified `onBeforePrint` function:", error]);
+        expect(print).not.toHaveBeenCalled();
+    });
+
     // Vitest fails the run on an unhandled rejection, so these tests also check that none occurs
     it("keeps passing an error from the optional-content callback to onPrintError after onBeforePrint resolves", async () => {
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
