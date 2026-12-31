@@ -112,8 +112,8 @@ export function useReactToPrint({
             // thrown by `beginPrint` (for example by the optional-content callback) in the first,
             // so each is logged with an accurate message. `onPrintError` has no location for a
             // `beginPrint` error, and adding one would be a breaking type change, so it keeps
-            // receiving those as `onBeforePrint` errors, as it always has. The final `.catch` is a
-            // safety net, so nothing unexpected becomes an unhandled rejection.
+            // receiving those as `onBeforePrint` errors, as it always has. Neither handler can
+            // throw, so the chain needs no `.catch`.
             onBeforePrint()
                 .then(
                     () => {
@@ -132,13 +132,7 @@ export function useReactToPrint({
                     (error: unknown) => {
                         reportError(error, "An error was thrown by the specified `onBeforePrint` function:");
                     },
-                )
-                .catch((error: unknown) => {
-                    logMessages({
-                        messages: ["An unexpected error occurred while printing. This is possibly an error with `react-to-print`. Please file an issue: https://github.com/MatthewHerbst/react-to-print/issues/", error],
-                        suppressErrors,
-                    });
-                });
+                );
         } else {
             beginPrint();
         }
