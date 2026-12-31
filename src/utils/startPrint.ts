@@ -26,9 +26,16 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
     // Some browsers such as Safari don't always behave well without this timeout
     setTimeout(() => {
         if (!printWindow.isConnected) {
-            // A newer print replaced this one before it started, which needs no message.
-            // Otherwise, something outside the library removed the print iframe.
-            if (!wasReplacedByNewerPrint(printWindow)) {
+            if (wasReplacedByNewerPrint(printWindow)) {
+                // Expected when printing is triggered again quickly, so only a debug message, to
+                // help explain why a print never happened
+                logMessages({
+                    level: "debug",
+                    messages: ["Printing was cancelled because a newer print started before this one was ready to print. Only the newer print will be printed."],
+                    suppressErrors,
+                });
+            } else {
+                // Something outside the library removed the print iframe
                 logMessages({
                     messages: ["Printing was cancelled because the print iframe was removed from the document before printing started."],
                     suppressErrors,
