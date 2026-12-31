@@ -680,10 +680,15 @@ describe("useReactToPrint (additional paths)", () => {
             onBeforePrint: () => Promise.resolve(),
             content: () => { throw new Error("content failed"); },
         },
-    ])("logs an error thrown by onPrintError while it handles $source, calling it only once", async ({ onBeforePrint, content }) => {
+    ].flatMap((testCase) => [
+        { ...testCase, failure: "an error thrown", makeHandler: (handlerError: Error) => () => { throw handlerError; } },
+        { ...testCase, failure: "a promise rejected", makeHandler: (handlerError: Error) => () => Promise.reject(handlerError) },
+    ]))("logs $failure by onPrintError while it handles $source, calling it only once", async ({ onBeforePrint, content, makeHandler }) => {
         const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const handlerError = new Error("onPrintError failed");
-        const onPrintError = vi.fn(() => { throw handlerError; });
+        const onPrintError = vi.fn(makeHandler(handlerError));
+        // Consumers can pass a promise-returning `onPrintError`, despite its `void` return type
+        // eslint-disable-next-line @typescript-eslint/no-misused-promises
         const result = setup({ print: vi.fn(() => Promise.resolve()), onBeforePrint, onPrintError });
 
         await act(async () => {

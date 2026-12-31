@@ -1,6 +1,7 @@
 import { logMessages } from "./logMessage";
 import { removePrintIframe, wasReplacedByNewerPrint } from "./removePrintIframe";
 import type { UseReactToPrintOptions } from "../types/UseReactToPrintOptions";
+import { callOnPrintError } from "./callOnPrintError";
 import { getErrorFromUnknown } from "./getErrorMessage";
 
 /** How long mobile browsers are given to open the print dialog after `print()` returns */
@@ -81,7 +82,7 @@ export function startPrint(printWindow: HTMLIFrameElement, options: UseReactToPr
                         removePrintIframe(printWindow, preserveAfterPrint);
 
                         if (onPrintError) {
-                            onPrintError('print', getErrorFromUnknown(error));
+                            callOnPrintError(onPrintError, "print", getErrorFromUnknown(error), suppressErrors);
                         } else {
                             logMessages({
                                 // Log the rejection as-is: `getErrorFromUnknown` would replace a
