@@ -247,7 +247,7 @@ Unfortunately there is no standard browser API for interacting with the print di
 
 ### Printing `video` elements
 
-`react-to-print` tries to wait for `video` elements to load before printing but a large part of this is up to the browser. Further, the image displayed will usually be the first frame of the video, which might not be what you expect to show. To ensure the proper image is displayed in the print we highly recommend setting the [`poster`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/video#attr-poster) attribute of the `video`, which allows specifying an image to be a placeholder for the video until the video loads.
+`react-to-print` tries to wait for `video` elements to load before printing but a large part of this is up to the browser. Some browsers, to save data, may not load a video at all, so a video without a `poster` that has not loaded after 5 seconds is printed as it is. Further, the image displayed will usually be the first frame of the video, which might not be what you expect to show. To ensure the proper image is displayed in the print we highly recommend setting the [`poster`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/video#attr-poster) attribute of the `video`, which allows specifying an image to be a placeholder for the video until the video loads.
 
 ### Electron
 

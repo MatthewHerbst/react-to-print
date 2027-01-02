@@ -24,6 +24,13 @@ export interface HandlePrintWindowOnLoadData {
     originalCanvasNodes: HTMLCanvasElement[];
 };
 
+/**
+ * How long to wait for a video without a `poster` to load, or fail to load, before printing
+ * without it. The timers for all such videos start together, so several videos add no more waiting
+ * than one. A video with a `poster` waits for the poster image instead
+ */
+const VIDEO_LOAD_TIMEOUT_MS = 5000;
+
 const DEFAULT_PAGE_STYLE = `
     @page {
         /* Remove browser default header (title) and footer (url) */
@@ -278,17 +285,37 @@ export function handlePrintWindowOnLoad(
                     // source that failed only briefly could still load, but it is counted as failed
                     markLoaded(videoNode, allSourcesFailedMessages);
                 } else {
+                    // Browsers are not required to load a video at all, even with
+                    // `preload="auto"` (for example to save data). A video that never starts
+                    // loading fires none of the events below, so without this timeout printing
+                    // would wait forever. Each handler below clears it
+                    const loadTimeout = setTimeout(() => {
+                        // The print was abandoned, for example replaced by a newer print, so
+                        // logging this video as failed would be misleading
+                        if (!printWindow.isConnected) {
+                            return;
+                        }
+                        markLoaded(videoNode, [
+                            `Loading video timed out, it had not loaded after ${VIDEO_LOAD_TIMEOUT_MS / 1000} seconds`,
+                            videoNode,
+                        ]);
+                    }, VIDEO_LOAD_TIMEOUT_MS);
+                    const settleVideo = (errorMessages?: unknown[]) => {
+                        clearTimeout(loadTimeout);
+                        markLoaded(videoNode, errorMessages);
+                    };
+
                     if (sourceNodes.length > 0) {
                         // When a `<source>` fails, the browser fires `error` on that `<source>` and
                         // tries the next one. When the last one fails, nothing fires on the video
-                        // itself, so without this listener printing would wait forever
+                        // itself, so without this listener printing would wait for the timeout
                         sourceNodes[sourceNodes.length - 1].addEventListener("error", () => {
-                            markLoaded(videoNode, allSourcesFailedMessages);
+                            settleVideo(allSourcesFailedMessages);
                         });
                     }
 
                     videoNode.onloadeddata = () => {
-                        markLoaded(videoNode)
+                        settleVideo();
                     };
 
                     // TODO: why do `onabort` and `onstalled` seem to fire all the time even if there is no issue?
@@ -296,11 +323,11 @@ export function handlePrintWindowOnLoad(
                     // A media element's `error` event carries no error. The details are on the
                     // element's `error` property (a `MediaError`)
                     videoNode.onerror = () => {
-                        markLoaded(videoNode, ["Error loading video", videoNode, "Error", videoNode.error]);
+                        settleVideo(["Error loading video", videoNode, "Error", videoNode.error]);
                     };
                     // videoNode.onemptied = () => markLoaded(videoNode, ["Loading video emptied, skipping", videoNode]);
                     videoNode.onstalled = () => {
-                        markLoaded(videoNode, ["Loading video stalled, skipping", videoNode]);
+                        settleVideo(["Loading video stalled, skipping", videoNode]);
                     }
                 }
             }

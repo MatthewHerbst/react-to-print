@@ -506,6 +506,16 @@ describe("handlePrintWindowOnLoad", () => {
     });
 
     describe("videos", () => {
+        // Each video that is waited for starts a load timeout. Fake timers keep it from firing in a
+        // later test
+        beforeEach(() => {
+            vi.useFakeTimers();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
         it("hints preload=auto and pre-loads the poster image when present", () => {
             const { domDoc } = run("<video src='https://example.com/v.mp4' poster='https://example.com/poster.png'></video>");
 
@@ -739,6 +749,139 @@ describe("handlePrintWindowOnLoad", () => {
                 dispatch(domDoc.querySelector("video")!, "loadeddata");
                 expect(startPrintMock).toHaveBeenCalledOnce();
                 expect(errorSpy).not.toHaveBeenCalled();
+            });
+        });
+
+        describe("load timeout", () => {
+            const TIMEOUT_MESSAGE = "Loading video timed out, it had not loaded after 5 seconds";
+
+            it("prints without a video that fires no event within 5 seconds, and logs it", () => {
+                const { domDoc } = run("<video src='https://example.com/v.mp4'></video>");
+
+                vi.advanceTimersByTime(4999);
+                expect(startPrintMock).not.toHaveBeenCalled();
+
+                vi.advanceTimersByTime(1);
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).toHaveBeenCalledExactlyOnceWith([
+                    '"react-to-print" was unable to load a resource but will continue attempting to print the page',
+                    TIMEOUT_MESSAGE,
+                    domDoc.querySelector("video"),
+                ]);
+            });
+
+            it("also times out a video whose sources are <source> children", () => {
+                run("<video><source src='https://example.com/a.webm'><source src='https://example.com/b.webm'></video>");
+
+                vi.advanceTimersByTime(5000);
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(firstMessage(errorSpy)).toContain("was unable to load a resource");
+                expect((errorSpy.mock.calls[0][0] as unknown[])[1]).toBe(TIMEOUT_MESSAGE);
+            });
+
+            it("times out every video at once, so several videos delay printing by at most 5 seconds", () => {
+                run("<video src='https://example.com/a.mp4'></video><video src='https://example.com/b.mp4'></video>");
+
+                vi.advanceTimersByTime(5000);
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).toHaveBeenCalledTimes(2);
+            });
+
+            it.each([
+                ["loadeddata", (video: HTMLVideoElement) => { dispatch(video, "loadeddata"); }],
+                ["error", (video: HTMLVideoElement) => { dispatch(video, "error"); }],
+                ["stalled", (video: HTMLVideoElement) => { dispatch(video, "stalled"); }],
+                ["error on its last <source>", (video: HTMLVideoElement) => { dispatch(video.querySelector("source")!, "error"); }],
+            ])("cancels the timeout when the video settles with %s", (_label, settle) => {
+                const { domDoc } = run("<video><source src='https://example.com/a.webm'></video>");
+                settle(domDoc.querySelector("video")!);
+                const errorCalls = errorSpy.mock.calls.length;
+
+                vi.advanceTimersByTime(5000);
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).toHaveBeenCalledTimes(errorCalls);
+                // The timeout did not fire into the already-settled video
+                expect(debugSpy).not.toHaveBeenCalled();
+            });
+
+            it("ignores an event that arrives after the timeout", () => {
+                const { domDoc } = run("<video src='https://example.com/v.mp4'></video>");
+                vi.advanceTimersByTime(5000);
+
+                dispatch(domDoc.querySelector("video")!, "loadeddata");
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).toHaveBeenCalledOnce();
+            });
+
+            it("still waits for another resource after a video times out", () => {
+                const { domDoc } = run("<img src='https://example.com/slow.png'><video src='https://example.com/v.mp4'></video>");
+                vi.advanceTimersByTime(5000);
+                dispatch(domDoc.querySelector("video")!, "loadeddata");
+                expect(startPrintMock).not.toHaveBeenCalled();
+
+                FakeImage.bySrc("https://example.com/slow.png").onload!();
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+            });
+
+            it("does nothing when the print iframe was removed before the timeout, for example by a newer print", () => {
+                const { iframe } = run("<video src='https://example.com/v.mp4'></video>");
+                iframe.remove();
+
+                vi.advanceTimersByTime(5000);
+
+                expect(startPrintMock).not.toHaveBeenCalled();
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
+
+            // A timeout firing for an already-counted video would only log the duplicate at debug
+            // level, so these also check that nothing is logged there
+            it.each([
+                ["has already loaded a frame", (video: HTMLVideoElement) => {
+                    Object.defineProperty(video, "readyState", { value: 2 });
+                }, []],
+                ["has already failed", (video: HTMLVideoElement) => {
+                    Object.defineProperty(video, "error", { value: { code: 4, message: "failed" } });
+                }, ["Error loading video"]],
+                ["had every <source> fail before the print iframe loaded", (video: HTMLVideoElement) => {
+                    dispatch(video.querySelector("source")!, "error");
+                }, ["Error loading video, none of its `<source>` children could be loaded"]],
+            ])("does not time out a video that %s", (_label, settleEarly, expectedMessages) => {
+                const content = makeContent("<img src='https://example.com/slow.png'><video><source src='https://example.com/a.webm'></video>");
+                const iframe = mountIframe();
+                const data = makeData(content);
+                settleEarly(data.clonedVideoNodes[0]);
+                handlePrintWindowOnLoad(iframe, data, {});
+
+                vi.advanceTimersByTime(5000);
+
+                expect(errorSpy.mock.calls.map((call) => (call[0] as unknown[])[1])).toEqual(expectedMessages);
+                expect(debugSpy).not.toHaveBeenCalled();
+            });
+
+            it("does not log a timed-out video when suppressErrors is set, and still prints", () => {
+                run("<video src='https://example.com/v.mp4'></video>", { suppressErrors: true });
+
+                vi.advanceTimersByTime(5000);
+
+                expect(startPrintMock).toHaveBeenCalledOnce();
+                expect(errorSpy).not.toHaveBeenCalled();
+            });
+
+            it("does not time out a video with a poster, or one without a source", () => {
+                run("<video poster='https://example.com/poster.png'></video><video src=''></video>");
+                errorSpy.mockClear();
+
+                vi.advanceTimersByTime(10_000);
+
+                // Still waiting for the poster, which the timeout does not cover
+                expect(startPrintMock).not.toHaveBeenCalled();
+                expect(errorSpy).not.toHaveBeenCalled();
+                expect(debugSpy).not.toHaveBeenCalled();
             });
         });
     });
